@@ -1,0 +1,37 @@
+# Norwich One Product Specification
+
+## Vision
+
+Norwich One is one place for local mobile services. It connects customers with trusted independent phone shops and repair businesses, beginning in Norwich and designed to expand to other cities.
+
+The primary proposition is a local marketplace—not a points programme. Customers should eventually be able to repair, buy, sell, and find accessories or spare parts through participating businesses.
+
+## Audiences
+
+- Customers seeking reliable local mobile services and products
+- Independent merchants seeking qualified local demand and practical selling tools
+- Platform administrators responsible for trust, configuration, support, and oversight
+- Trade and repair users sourcing compatible spare parts
+
+## Agreed feature areas
+
+1. Repair requests and merchant quotations
+2. Sell My Phone requests and merchant purchase offers
+3. Used and refurbished devices
+4. Accessories and device-compatible spare parts
+5. Customer memberships with configurable benefits and limits
+6. Merchant subscriptions and profiles
+7. Local offers, secondary rewards, and reviews
+8. Customer, merchant, and administrator portals
+
+## Experience principles
+
+- Mobile-first, trustworthy, simple, and approachable
+- Compare service quality, turnaround, warranty, reputation, and price—not price alone
+- Reveal only the customer data a merchant needs for a relevant lead or transaction
+- Keep commercial rules configurable rather than embedded in product logic
+- Make important merchant and administrator actions auditable
+
+## v0.1 scope
+
+This sprint provides polished public pages, interactive front-end prototypes for repair and device-sale requests, demo marketplace listings, and mock dashboards. It intentionally excludes production authentication, databases, payments, live lead distribution, bidding, checkout, uploads, and notifications.

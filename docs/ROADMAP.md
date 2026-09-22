@@ -1,0 +1,46 @@
+# Norwich One Roadmap
+
+## v0.1 — Product foundation
+
+- Product, architecture, and roadmap source-of-truth documents
+- Responsive public shell and core marketplace pages
+- Interactive, local-only repair and Sell My Phone prototypes
+- Demo catalogues and role-based dashboard foundations
+- Metadata, accessibility, responsive design, linting, and production build
+
+## v0.2 — Accounts and merchant onboarding
+
+- Prisma schema and Neon development environment
+- Auth.js customer, merchant, and administrator access
+- Merchant application, approval, profiles, locations, and team permissions
+- Administrator configuration foundations and audit events
+
+## v0.3 — Repair marketplace
+
+- Persistent repair requests and protected image uploads
+- Qualified merchant lead distribution
+- Quote submission, comparison, acceptance, messaging, and workflow notifications
+- Reviews linked to completed work
+
+## v0.4 — Sell My Phone
+
+- Persistent device-sale assessments and images
+- Merchant purchase offers and customer comparison
+- Acceptance, handover states, dispute support, and audit trail
+
+## v0.5 — Local catalogue
+
+- Devices, accessories, and spares inventory
+- Normalized device compatibility
+- Search, filters, location availability, reserve, and collection workflows
+- Retail/trade presentation rules
+
+## v0.6 — Membership and offers
+
+- Configurable customer and merchant plans
+- Benefits, eligibility, usage limits, verification, and reporting
+- Local offers; rewards remain deliberately limited until settlement rules are agreed
+
+## Later
+
+Payments, live billing, broader city rollout, POS integrations, operational analytics, and richer notifications will follow validated workflows and explicit commercial decisions.
