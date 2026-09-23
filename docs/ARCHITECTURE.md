@@ -13,6 +13,8 @@ The application uses Next.js 15, the App Router, React, TypeScript, Tailwind CSS
 
 The UI must not depend directly on database shapes. Server actions or route handlers will later translate application use cases into domain and persistence operations.
 
+Shared visual primitives live in `components/visuals.tsx`; brand-neutral demo imagery lives in `public/demo`, and approved identity assets belong in `public/brand`. Development fixtures, including the intentionally incomplete iTech Norwich placeholder, live in `data/demo.ts` and must not be treated as verified business data.
+
 ## Roles
 
 - **Customer:** manages requests, quotes, offers, membership, and account details

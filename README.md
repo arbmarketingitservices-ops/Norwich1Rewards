@@ -39,4 +39,4 @@ Foundation Sprint v0.1: responsive public pages, front-end repair and phone-sale
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
-
+- [Design system](docs/DESIGN_SYSTEM.md)
