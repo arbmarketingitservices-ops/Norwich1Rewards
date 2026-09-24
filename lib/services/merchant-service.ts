@@ -7,7 +7,7 @@ function slugify(value:string){return value.toLowerCase().trim().replace(/[^a-z0
 export async function submitMerchantApplication(input:{cityId:string;shopName:string;applicantName:string;workEmail:string;phone?:string;website?:string;address:string;postcode:string;services:string}){
   const existing=await prisma.merchantApplication.findFirst({where:{workEmail:input.workEmail,status:"PENDING"}});
   if(existing) throw new DomainError("An application for this email is already awaiting review.","DUPLICATE_APPLICATION");
-  return prisma.$transaction(async tx=>{const application=await tx.merchantApplication.create({data:input});await tx.auditLog.create({data:{actorId:(await tx.user.findFirstOrThrow({where:{role:"ADMIN"}})).id,action:"MERCHANT_APPLICATION_SUBMITTED",entityType:"MerchantApplication",entityId:application.id,metadata:JSON.stringify({shopName:input.shopName,source:"public-form"})}});return application;});
+  return prisma.merchantApplication.create({data:input});
 }
 
 export async function reviewMerchantApplication(input:{applicationId:string;actorId:string;decision:"APPROVED"|"REJECTED";notes?:string}){
