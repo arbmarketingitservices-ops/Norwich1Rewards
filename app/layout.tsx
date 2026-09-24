@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { DevUserSwitcher } from "@/components/dev-user-switcher";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://norwichone.co.uk"),
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en-GB"><body><Header /><main>{children}</main><Footer /></body></html>;
+  return <html lang="en-GB"><body><DevUserSwitcher /><Header /><main>{children}</main><Footer /></body></html>;
 }

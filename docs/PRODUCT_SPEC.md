@@ -35,3 +35,7 @@ The primary proposition is a local marketplace—not a points programme. Custome
 ## v0.1 scope
 
 This sprint provides polished public pages, interactive front-end prototypes for repair and device-sale requests, demo marketplace listings, and mock dashboards. It intentionally excludes production authentication, databases, payments, live lead distribution, bidding, checkout, uploads, and notifications.
+
+## Sprint 2 — repair quotation engine
+
+The first persistent workflow lets a demo customer create a repair request, eligible local development merchants submit or update one quotation each, the customer compare complete offers, and the customer accept one quotation. Acceptance closes competing quotes atomically. Repair data in customer, merchant, and administrator dashboards comes from the local database; unrelated marketplace areas remain demonstrative.

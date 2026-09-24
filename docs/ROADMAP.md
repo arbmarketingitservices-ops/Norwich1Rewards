@@ -15,6 +15,14 @@
 - Merchant application, approval, profiles, locations, and team permissions
 - Administrator configuration foundations and audit events
 
+## Sprint 2 — repair quotation engine (implemented locally)
+
+- SQLite/Prisma schema, migration, and repeatable seed
+- Development-only customer, three-merchant, and admin role switching
+- Persistent repair request, quote comparison, and transactional acceptance
+- Internal notification and audit records
+- Database-backed repair dashboards and critical domain-rule tests
+
 ## v0.3 — Repair marketplace
 
 - Persistent repair requests and protected image uploads

@@ -2,7 +2,7 @@
 
 Norwich One is a mobile-first local marketplace connecting customers with independent phone shops and repair businesses. The first market is Norwich, UK, while the product and domain architecture are designed to support more cities later.
 
-This v0.1 foundation makes the core journeys visible and testable with local demo data. It does not connect to production authentication, payments, databases, quotation distribution, bidding, or checkout.
+This v0.1 foundation makes the core journeys visible and testable with local demo data. The repair quotation workflow now uses a local Prisma/SQLite database; production authentication, payments, checkout, and deployment are not connected.
 
 ## Technology
 
@@ -10,13 +10,14 @@ This v0.1 foundation makes the core journeys visible and testable with local dem
 - React 19 and TypeScript
 - Tailwind CSS
 - ESLint
-- Future-ready for PostgreSQL on Neon, Prisma, Auth.js, Google authentication, and Netlify
+- Prisma with SQLite for local development
+- Future-ready for PostgreSQL on Neon, Auth.js, Google authentication, and Netlify
 
 ## Local setup
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
@@ -24,15 +25,16 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Development commands
 
 ```bash
-npm run dev    # Start the local development server
-npm run lint   # Run ESLint
-npm run build  # Create a production build
-npm run start  # Run the production build
+pnpm run dev    # Start the local development server
+pnpm run lint   # Run ESLint
+pnpm run test   # Run domain-rule tests
+pnpm run build  # Create a production build
+pnpm run start  # Run the production build
 ```
 
 ## Current status
 
-Foundation Sprint v0.1: responsive public pages, front-end repair and phone-sale prototypes, demo catalogues, and role-based dashboard foundations. All data is mock data and all submissions remain in the browser.
+Sprint 2 local build: the repair quotation workflow is persistent through Prisma/SQLite, with a development-only role switcher, merchant quotations, customer comparison, and transactional acceptance. Other marketplace areas remain demo previews.
 
 ## Project documentation
 
@@ -40,3 +42,14 @@ Foundation Sprint v0.1: responsive public pages, front-end repair and phone-sale
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Design system](docs/DESIGN_SYSTEM.md)
+- [Repair quotation flow](docs/REPAIR_QUOTATION_FLOW.md)
+- [Local testing and seeded QA scenario](docs/LOCAL_TESTING.md)
+
+## Local database commands
+
+```bash
+pnpm db:generate
+pnpm db:migrate -- --name repair_quotation_engine
+pnpm db:seed
+pnpm db:reset
+```
