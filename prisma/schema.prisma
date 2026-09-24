@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  MERCHANT
+  ADMIN
+}
+enum MerchantStatus {
+  DEVELOPMENT
+  DEMO
+  PENDING
+  APPROVED
+  SUSPENDED
+}
+enum RepairRequestStatus {
+  DRAFT
+  OPEN
+  QUOTED
+  ACCEPTED
+  CANCELLED
+  EXPIRED
+  COMPLETED
+}
+enum RepairQuoteStatus {
+  SUBMITTED
+  UPDATED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+enum PartQuality {
+  COMPATIBLE
+  PREMIUM_COMPATIBLE
+  OEM_GENUINE_QUALITY
+  GENUINE_ORIGINAL
+  REPAIR_SERVICE_ONLY
+  OTHER
+}
+enum NotificationType {
+  NEW_REPAIR_REQUEST
+  NEW_REPAIR_QUOTE
+  QUOTE_ACCEPTED
+  REQUEST_ACCEPTED
+}
+
+model User {
+  id            String @id @default(cuid())
+  email         String @unique
+  name          String
+  role          UserRole
+  customer      CustomerProfile?
+  merchantUsers MerchantUser[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CustomerProfile {
+  id       String @id @default(cuid())
+  userId   String @unique
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests RepairRequest[]
+}
+
+model City {
+  id        String @id @default(cuid())
+  name      String
+  slug      String @unique
+  country   String @default("GB")
+  merchants Merchant[]
+  locations ShopLocation[]
+  requests  RepairRequest[]
+}
+
+model Merchant {
+  id          String @id @default(cuid())
+  name        String
+  slug        String @unique
+  status      MerchantStatus
+  isFictional Boolean @default(true)
+  cityId      String
+  city        City @relation(fields: [cityId], references: [id])
+  users       MerchantUser[]
+  locations   ShopLocation[]
+  quotes      RepairQuote[]
+  acceptedRequests RepairRequest[] @relation("AcceptedMerchant")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model MerchantUser {
+  id         String @id @default(cuid())
+  userId     String
+  merchantId String
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  @@unique([userId, merchantId])
+}
+
+model ShopLocation {
+  id         String @id @default(cuid())
+  merchantId String
+  cityId     String
+  label      String
+  area       String?
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  city       City @relation(fields: [cityId], references: [id])
+}
+
+model Device {
+  id           String @id @default(cuid())
+  manufacturer String
+  family       String
+  model        String
+  slug         String @unique
+  active       Boolean @default(true)
+  requests     RepairRequest[]
+}
+
+model RepairCategory {
+  id       String @id @default(cuid())
+  name     String
+  slug     String @unique
+  active   Boolean @default(true)
+  requests RepairRequest[]
+}
+
+model RepairRequest {
+  id                 String @id @default(cuid())
+  reference          String @unique
+  customerId         String
+  cityId             String
+  deviceId           String
+  repairCategoryId   String
+  description        String
+  preferredArea      String?
+  preferredTiming    String?
+  status             RepairRequestStatus @default(OPEN)
+  acceptedQuoteId    String? @unique
+  acceptedMerchantId String?
+  customer           CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  city               City @relation(fields: [cityId], references: [id])
+  device             Device @relation(fields: [deviceId], references: [id])
+  repairCategory     RepairCategory @relation(fields: [repairCategoryId], references: [id])
+  acceptedMerchant   Merchant? @relation("AcceptedMerchant", fields: [acceptedMerchantId], references: [id])
+  images             RepairRequestImage[]
+  quotes             RepairQuote[] @relation("RequestQuotes")
+  acceptedQuote      RepairQuote? @relation("AcceptedQuote", fields: [acceptedQuoteId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model RepairRequestImage {
+  id        String @id @default(cuid())
+  requestId String
+  localPath String
+  altText   String?
+  request   RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model RepairQuote {
+  id              String @id @default(cuid())
+  requestId       String
+  merchantId      String
+  pricePence      Int
+  partQuality     PartQuality
+  turnaroundHours Int
+  warrantyMonths  Int
+  notes           String?
+  status          RepairQuoteStatus @default(SUBMITTED)
+  request         RepairRequest @relation("RequestQuotes", fields: [requestId], references: [id], onDelete: Cascade)
+  acceptedFor     RepairRequest? @relation("AcceptedQuote")
+  merchant        Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@unique([requestId, merchantId])
+}
+
+model Notification {
+  id        String @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  entityId  String?
+  readAt    DateTime?
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id         String @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  metadata   String?
+  actor      User @relation(fields: [actorId], references: [id])
+  createdAt  DateTime @default(now())
+}
