@@ -2,10 +2,12 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { DEV_USER_COOKIE, actorMerchantId, getCurrentActor } from "@/lib/auth";
+import { DEV_USER_COOKIE, actorMerchantId, actorMerchantMembership, canManageMerchant, canManageTeam, getCurrentActor } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { acceptRepairQuote, createRepairRequest, saveRepairQuote } from "@/lib/services/repair-service";
 import { quoteSchema, repairRequestSchema } from "@/lib/validation";
+import { merchantApplicationSchema, merchantProfileSchema, shopLocationSchema, teamMemberSchema } from "@/lib/validation";
+import { addMerchantTeamMember, addShopLocation, reviewMerchantApplication, saveMerchantProfile, submitMerchantApplication } from "@/lib/services/merchant-service";
 
 export async function switchDevUser(formData: FormData) {
   const userId = String(formData.get("userId") ?? "");
@@ -40,3 +42,13 @@ export async function acceptRepairQuoteAction(formData: FormData) {
   await acceptRepairQuote({ actorId: actor.id, customerId: actor.customer.id, requestId, quoteId });
   revalidatePath(`/repairs/${requestId}`); revalidatePath("/dashboard/customer"); revalidatePath("/dashboard/merchant"); redirect(`/repairs/${requestId}?accepted=1`);
 }
+
+export async function submitMerchantApplicationAction(formData:FormData){const parsed=merchantApplicationSchema.safeParse(Object.fromEntries(formData));if(!parsed.success)redirect(`/for-shops?error=${encodeURIComponent(parsed.error.issues[0].message)}`);const city=await prisma.city.findFirstOrThrow({orderBy:{name:"asc"}});try{await submitMerchantApplication({cityId:city.id,...parsed.data});}catch(error){redirect(`/for-shops?error=${encodeURIComponent(error instanceof Error?error.message:"Unable to submit application")}`);}revalidatePath("/dashboard/admin");redirect("/for-shops?submitted=1");}
+
+export async function reviewMerchantApplicationAction(formData:FormData){const actor=await getCurrentActor();if(actor.role!=="ADMIN")throw new Error("Administrator access required.");const applicationId=String(formData.get("applicationId")),decision=String(formData.get("decision"));if(decision!=="APPROVED"&&decision!=="REJECTED")throw new Error("Invalid review decision.");await reviewMerchantApplication({applicationId,actorId:actor.id,decision,notes:String(formData.get("notes")||"")});revalidatePath("/dashboard/admin");revalidatePath("/dashboard/merchant");redirect(`/dashboard/admin?reviewed=${decision.toLowerCase()}`);}
+
+export async function saveMerchantProfileAction(formData:FormData){const actor=await getCurrentActor(),membership=actorMerchantMembership(actor);if(!membership||!canManageMerchant(membership.teamRole))throw new Error("Owner or manager access required.");const parsed=merchantProfileSchema.safeParse(Object.fromEntries(formData));if(!parsed.success)redirect(`/dashboard/merchant/settings?error=${encodeURIComponent(parsed.error.issues[0].message)}`);await saveMerchantProfile({merchantId:membership.merchantId,actorId:actor.id,...parsed.data});revalidatePath("/dashboard/merchant");redirect("/dashboard/merchant/settings?saved=profile");}
+
+export async function addShopLocationAction(formData:FormData){const actor=await getCurrentActor(),membership=actorMerchantMembership(actor);if(!membership||!canManageMerchant(membership.teamRole))throw new Error("Owner or manager access required.");const parsed=shopLocationSchema.safeParse(Object.fromEntries(formData));if(!parsed.success)redirect(`/dashboard/merchant/settings?error=${encodeURIComponent(parsed.error.issues[0].message)}`);const merchant=await prisma.merchant.findUniqueOrThrow({where:{id:membership.merchantId}});await addShopLocation({merchantId:membership.merchantId,actorId:actor.id,cityId:merchant.cityId,...parsed.data});redirect("/dashboard/merchant/settings?saved=location");}
+
+export async function addMerchantTeamMemberAction(formData:FormData){const actor=await getCurrentActor(),membership=actorMerchantMembership(actor);if(!membership||!canManageTeam(membership.teamRole))throw new Error("Owner access required.");const parsed=teamMemberSchema.safeParse(Object.fromEntries(formData));if(!parsed.success)redirect(`/dashboard/merchant/settings?error=${encodeURIComponent(parsed.error.issues[0].message)}`);await addMerchantTeamMember({merchantId:membership.merchantId,actorId:actor.id,...parsed.data});redirect("/dashboard/merchant/settings?saved=team");}

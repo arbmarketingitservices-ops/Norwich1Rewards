@@ -39,3 +39,7 @@ This sprint provides polished public pages, interactive front-end prototypes for
 ## Sprint 2 — repair quotation engine
 
 The first persistent workflow lets a demo customer create a repair request, eligible local development merchants submit or update one quotation each, the customer compare complete offers, and the customer accept one quotation. Acceptance closes competing quotes atomically. Repair data in customer, merchant, and administrator dashboards comes from the local database; unrelated marketplace areas remain demonstrative.
+
+## v0.2 — local merchant onboarding
+
+Independent shops can submit an application for administrator review. Approval atomically creates the merchant, main location, owner account and audit event. Owners manage team access; owners and managers maintain the public profile and locations; staff retain operational repair access. Production identity and hosting remain deferred until Neon, Auth.js/Google and Netlify are configured together.

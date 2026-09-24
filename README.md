@@ -34,7 +34,7 @@ pnpm run start  # Run the production build
 
 ## Current status
 
-Sprint 2 local build: the repair quotation workflow is persistent through Prisma/SQLite, with a development-only role switcher, merchant quotations, customer comparison, and transactional acceptance. Other marketplace areas remain demo previews.
+Local v0.2 build: the repair quotation workflow and merchant onboarding are persistent through Prisma/SQLite. Shops can apply, administrators can approve accounts, and merchant owners can manage profiles, locations and role-based teams through the development-user boundary.
 
 ## Project documentation
 

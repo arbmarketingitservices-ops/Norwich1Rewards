@@ -8,11 +8,11 @@
 - Demo catalogues and role-based dashboard foundations
 - Metadata, accessibility, responsive design, linting, and production build
 
-## v0.2 — Accounts and merchant onboarding
+## v0.2 — Accounts and merchant onboarding (implemented locally)
 
-- Prisma schema and Neon development environment
-- Auth.js customer, merchant, and administrator access
-- Merchant application, approval, profiles, locations, and team permissions
+- Prisma/SQLite schema with a production-ready authentication boundary
+- Development customer, merchant, and administrator access; Auth.js/Google deferred to deployment
+- Persistent merchant application, approval, profiles, locations, and owner/manager/staff permissions
 - Administrator configuration foundations and audit events
 
 ## Sprint 2 — repair quotation engine (implemented locally)
