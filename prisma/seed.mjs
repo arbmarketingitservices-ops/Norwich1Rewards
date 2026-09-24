@@ -1,4 +1,4 @@
-import { PrismaClient, MerchantStatus, UserRole } from "@prisma/client";
+import { PrismaClient, MerchantStatus, MerchantTeamRole, UserRole } from "@prisma/client";
 const prisma = new PrismaClient();
 const city = await prisma.city.upsert({ where: { slug: "norwich" }, update: {}, create: { name: "Norwich", slug: "norwich" } });
 const users = [
@@ -18,9 +18,10 @@ for (const seed of [
 ]) {
   const merchant = await prisma.merchant.upsert({ where: { slug: seed.slug }, update: { name: seed.name }, create: { name: seed.name, slug: seed.slug, status: seed.status, isFictional: seed.isFictional, cityId: city.id } });
   const user = await prisma.user.findUniqueOrThrow({ where: { email: seed.userEmail } });
-  await prisma.merchantUser.upsert({ where: { userId_merchantId: { userId: user.id, merchantId: merchant.id } }, update: {}, create: { userId: user.id, merchantId: merchant.id } });
+  await prisma.merchantUser.upsert({ where: { userId_merchantId: { userId: user.id, merchantId: merchant.id } }, update: { teamRole: MerchantTeamRole.OWNER }, create: { userId: user.id, merchantId: merchant.id, teamRole: MerchantTeamRole.OWNER } });
   if (!await prisma.shopLocation.findFirst({ where: { merchantId: merchant.id } })) await prisma.shopLocation.create({ data: { merchantId: merchant.id, cityId: city.id, label: "Development location", area: "Norwich" } });
 }
+if (!await prisma.merchantApplication.findFirst({where:{workEmail:"hello@finecityphones.demo"}})) await prisma.merchantApplication.create({data:{cityId:city.id,shopName:"Fine City Phones",applicantName:"Morgan Lee",workEmail:"hello@finecityphones.demo",phone:"01603 000 101",address:"12 Demo Lane",postcode:"NR1 1AA",services:"Phone repairs, diagnostics, refurbished devices and accessories."}});
 for (const [manufacturer, family, model, slug] of [
   ["Apple", "iPhone", "iPhone 13", "apple-iphone-13"], ["Apple", "iPhone", "iPhone 14", "apple-iphone-14"], ["Apple", "iPhone", "iPhone 15", "apple-iphone-15"],
   ["Samsung", "Galaxy", "Galaxy S22", "samsung-galaxy-s22"], ["Samsung", "Galaxy", "Galaxy S23", "samsung-galaxy-s23"], ["Samsung", "Galaxy", "Galaxy A55", "samsung-galaxy-a55"],

@@ -19,6 +19,16 @@ enum MerchantStatus {
   APPROVED
   SUSPENDED
 }
+enum MerchantApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+enum MerchantTeamRole {
+  OWNER
+  MANAGER
+  STAFF
+}
 enum RepairRequestStatus {
   DRAFT
   OPEN
@@ -60,6 +70,7 @@ model User {
   merchantUsers MerchantUser[]
   notifications Notification[]
   auditLogs     AuditLog[]
+  reviewedApplications MerchantApplication[] @relation("ApplicationReviewer")
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -79,6 +90,7 @@ model City {
   merchants Merchant[]
   locations ShopLocation[]
   requests  RepairRequest[]
+  applications MerchantApplication[]
 }
 
 model Merchant {
@@ -93,6 +105,11 @@ model Merchant {
   locations   ShopLocation[]
   quotes      RepairQuote[]
   acceptedRequests RepairRequest[] @relation("AcceptedMerchant")
+  description String?
+  phone       String?
+  email       String?
+  website     String?
+  applications MerchantApplication[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -103,6 +120,7 @@ model MerchantUser {
   merchantId String
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
   merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  teamRole   MerchantTeamRole @default(STAFF)
   @@unique([userId, merchantId])
 }
 
@@ -112,8 +130,34 @@ model ShopLocation {
   cityId     String
   label      String
   area       String?
+  address    String?
+  postcode   String?
+  active     Boolean @default(true)
   merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   city       City @relation(fields: [cityId], references: [id])
+}
+
+model MerchantApplication {
+  id            String @id @default(cuid())
+  cityId        String
+  shopName      String
+  applicantName String
+  workEmail     String
+  phone         String?
+  website       String?
+  address       String
+  postcode      String
+  services      String
+  status        MerchantApplicationStatus @default(PENDING)
+  reviewNotes   String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  merchantId    String?
+  city          City @relation(fields: [cityId], references: [id])
+  reviewedBy    User? @relation("ApplicationReviewer", fields: [reviewedById], references: [id])
+  merchant      Merchant? @relation(fields: [merchantId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model Device {

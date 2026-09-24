@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+export {canManageMerchant,canManageTeam,canWorkWithLeads} from "@/lib/domain/merchant-rules";
 
 export const DEV_USER_COOKIE = "norwich-one-dev-user";
 
@@ -12,3 +13,4 @@ export async function getCurrentActor() {
 }
 
 export function actorMerchantId(actor: Awaited<ReturnType<typeof getCurrentActor>>) { return actor.merchantUsers[0]?.merchantId; }
+export function actorMerchantMembership(actor: Awaited<ReturnType<typeof getCurrentActor>>) { return actor.merchantUsers[0]; }
