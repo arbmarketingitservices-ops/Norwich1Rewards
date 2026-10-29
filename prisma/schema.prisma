@@ -59,6 +59,9 @@ enum NotificationType {
   NEW_REPAIR_QUOTE
   QUOTE_ACCEPTED
   REQUEST_ACCEPTED
+  MESSAGE_RECEIVED
+  REPAIR_COMPLETED
+  REVIEW_RECEIVED
 }
 
 model User {
@@ -71,6 +74,7 @@ model User {
   notifications Notification[]
   auditLogs     AuditLog[]
   reviewedApplications MerchantApplication[] @relation("ApplicationReviewer")
+  repairMessages RepairMessage[]
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
@@ -110,6 +114,7 @@ model Merchant {
   email       String?
   website     String?
   applications MerchantApplication[]
+  reviews RepairReview[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -199,8 +204,33 @@ model RepairRequest {
   images             RepairRequestImage[]
   quotes             RepairQuote[] @relation("RequestQuotes")
   acceptedQuote      RepairQuote? @relation("AcceptedQuote", fields: [acceptedQuoteId], references: [id])
+  messages           RepairMessage[]
+  review             RepairReview?
+  completedAt        DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+}
+
+model RepairMessage {
+  id        String @id @default(cuid())
+  requestId String
+  senderId  String
+  body      String
+  request   RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sender    User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model RepairReview {
+  id         String @id @default(cuid())
+  requestId  String @unique
+  merchantId String
+  rating     Int
+  comment    String?
+  request    RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
 model RepairRequestImage {
