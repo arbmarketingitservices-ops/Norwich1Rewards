@@ -23,12 +23,12 @@
 - Internal notification and audit records
 - Database-backed repair dashboards and critical domain-rule tests
 
-## v0.3 — Repair marketplace
+## v0.3 — Repair marketplace (implemented locally)
 
-- Persistent repair requests and protected image uploads
-- Qualified merchant lead distribution
-- Quote submission, comparison, acceptance, messaging, and workflow notifications
-- Reviews linked to completed work
+- Persistent repair requests and validated local image uploads behind a replaceable storage boundary
+- Qualified merchant lead distribution based on city, status, and active location
+- Quote submission, comparison, acceptance, participant-only messaging, completion, and workflow notifications
+- Verified reviews linked one-to-one with completed work
 
 ## v0.4 — Sell My Phone
 

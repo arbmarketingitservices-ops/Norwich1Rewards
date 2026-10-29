@@ -43,3 +43,7 @@ The first persistent workflow lets a demo customer create a repair request, elig
 ## v0.2 — local merchant onboarding
 
 Independent shops can submit an application for administrator review. Approval atomically creates the merchant, main location, owner account and audit event. Owners manage team access; owners and managers maintain the public profile and locations; staff retain operational repair access. Production identity and hosting remain deferred until Neon, Auth.js/Google and Netlify are configured together.
+
+## v0.3 — local repair marketplace completion
+
+Repair leads are limited to active merchants with an active location in the request city. Customers can attach validated local damage images. After quote acceptance, only the customer and accepted merchant team can exchange messages. The accepted merchant can mark work complete, after which the customer can leave one verified review. These state changes create internal notifications and auditable records. Local disk image storage is intentionally replaceable at deployment.

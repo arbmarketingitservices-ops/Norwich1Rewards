@@ -34,7 +34,7 @@ pnpm run start  # Run the production build
 
 ## Current status
 
-Local v0.2 build: the repair quotation workflow and merchant onboarding are persistent through Prisma/SQLite. Shops can apply, administrators can approve accounts, and merchant owners can manage profiles, locations and role-based teams through the development-user boundary.
+Local v0.3 build: merchant onboarding and the full repair lifecycle are persistent through Prisma/SQLite. Qualified shops receive leads; customers can add damage images, compare and accept quotes, message the chosen shop, track completion and leave a verified review.
 
 ## Project documentation
 
