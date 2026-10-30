@@ -30,11 +30,13 @@
 - Quote submission, comparison, acceptance, participant-only messaging, completion, and workflow notifications
 - Verified reviews linked one-to-one with completed work
 
-## v0.4 — Sell My Phone
+## v0.4 — Sell My Phone (implemented locally)
 
 - Persistent device-sale assessments and images
 - Merchant purchase offers and customer comparison
-- Acceptance, handover states, dispute support, and audit trail
+- Acceptance, inspection and revised-offer handover states
+- Participant messaging, cancellation, administrator-assisted disputes, notifications, and audit trail
+- Customer, merchant, and administrator sale dashboards
 
 ## v0.5 — Local catalogue
 

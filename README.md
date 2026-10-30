@@ -34,7 +34,7 @@ pnpm run start  # Run the production build
 
 ## Current status
 
-Local v0.3 build: merchant onboarding and the full repair lifecycle are persistent through Prisma/SQLite. Qualified shops receive leads; customers can add damage images, compare and accept quotes, message the chosen shop, track completion and leave a verified review.
+Local v0.4 build: merchant onboarding, the full repair lifecycle, and Sell My Phone marketplace are persistent through Prisma/SQLite. Device sale assessments support images, competing offers, acceptance, participant messaging, inspection, revised offers, completion, cancellation and administrator-assisted disputes.
 
 ## Project documentation
 

@@ -47,3 +47,7 @@ Independent shops can submit an application for administrator review. Approval a
 ## v0.3 — local repair marketplace completion
 
 Repair leads are limited to active merchants with an active location in the request city. Customers can attach validated local damage images. After quote acceptance, only the customer and accepted merchant team can exchange messages. The accepted merchant can mark work complete, after which the customer can leave one verified review. These state changes create internal notifications and auditable records. Local disk image storage is intentionally replaceable at deployment.
+
+## v0.4 — local Sell My Phone marketplace
+
+Customers create persistent device assessments with validated local images and compare purchase offers from eligible merchants. Accepting one offer closes competing offers and opens participant-only messaging, inspection and handover. Merchants may propose a reasoned revised offer after inspection; the customer must explicitly accept or reject it. Open assessments can be cancelled, accepted transactions can be escalated as disputes, and administrators can return disputed sales to inspection or cancel them. Every important state change is auditable and sale activity appears in each role dashboard.
