@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import{assertCatalogReservable,assertReservationOwner,assertReservationTransition}from"../lib/domain/catalog-rules.ts";const fails=(fn:()=>void)=>assert.throws(fn);
+test("only active stock can be reserved",()=>{assert.doesNotThrow(()=>assertCatalogReservable("ACTIVE",1));fails(()=>assertCatalogReservable("ACTIVE",0));fails(()=>assertCatalogReservable("PAUSED",2))});
+test("reservation ownership is enforced",()=>{assert.doesNotThrow(()=>assertReservationOwner("c1","c1"));fails(()=>assertReservationOwner("c1","c2"))});
+test("collection follows reserved then ready",()=>{assert.doesNotThrow(()=>assertReservationTransition("RESERVED","READY"));assert.doesNotThrow(()=>assertReservationTransition("READY","COLLECTED"));fails(()=>assertReservationTransition("RESERVED","COLLECTED"))});

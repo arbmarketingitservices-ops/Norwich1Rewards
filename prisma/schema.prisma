@@ -74,6 +74,8 @@ enum NotificationType {
   PURCHASE_OFFER_ACCEPTED
   SALE_OFFER_REVISED
   SALE_COMPLETED
+  RESERVATION_CREATED
+  RESERVATION_READY
 }
 
 enum SaleRequestStatus {
@@ -109,6 +111,26 @@ enum HandoverMethod {
   COLLECTION
 }
 
+enum CatalogItemType {
+  DEVICE
+  ACCESSORY
+  SPARE_PART
+}
+
+enum InventoryStatus {
+  ACTIVE
+  PAUSED
+  SOLD_OUT
+}
+
+enum ReservationStatus {
+  RESERVED
+  READY
+  COLLECTED
+  CANCELLED
+  EXPIRED
+}
+
 model User {
   id                   String                @id @default(cuid())
   email                String                @unique
@@ -126,11 +148,12 @@ model User {
 }
 
 model CustomerProfile {
-  id           String          @id @default(cuid())
-  userId       String          @unique
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String               @id @default(cuid())
+  userId       String               @unique
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   requests     RepairRequest[]
   saleRequests SaleRequest[]
+  reservations CatalogReservation[]
 }
 
 model City {
@@ -165,6 +188,7 @@ model Merchant {
   reviews          RepairReview[]
   saleOffers       SaleOffer[]
   acceptedSales    SaleRequest[]         @relation("AcceptedSaleMerchant")
+  inventory        CatalogItem[]
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
 }
@@ -181,16 +205,17 @@ model MerchantUser {
 }
 
 model ShopLocation {
-  id         String   @id @default(cuid())
+  id         String        @id @default(cuid())
   merchantId String
   cityId     String
   label      String
   area       String?
   address    String?
   postcode   String?
-  active     Boolean  @default(true)
-  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  city       City     @relation(fields: [cityId], references: [id])
+  active     Boolean       @default(true)
+  merchant   Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  city       City          @relation(fields: [cityId], references: [id])
+  inventory  CatalogItem[]
 }
 
 model MerchantApplication {
@@ -217,14 +242,67 @@ model MerchantApplication {
 }
 
 model Device {
-  id           String          @id @default(cuid())
-  manufacturer String
-  family       String
-  model        String
-  slug         String          @unique
-  active       Boolean         @default(true)
-  requests     RepairRequest[]
-  saleRequests SaleRequest[]
+  id              String                 @id @default(cuid())
+  manufacturer    String
+  family          String
+  model           String
+  slug            String                 @unique
+  active          Boolean                @default(true)
+  requests        RepairRequest[]
+  saleRequests    SaleRequest[]
+  compatibleItems CatalogCompatibility[]
+}
+
+model CatalogItem {
+  id             String                 @id @default(cuid())
+  merchantId     String
+  locationId     String
+  type           CatalogItemType
+  slug           String                 @unique
+  title          String
+  category       String
+  description    String
+  pricePence     Int?
+  conditionLabel String?
+  warrantyMonths Int?
+  tradeOnly      Boolean                @default(false)
+  stockQuantity  Int                    @default(0)
+  status         InventoryStatus        @default(ACTIVE)
+  merchant       Merchant               @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  location       ShopLocation           @relation(fields: [locationId], references: [id])
+  compatibility  CatalogCompatibility[]
+  reservations   CatalogReservation[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([type, status])
+  @@index([merchantId, status])
+}
+
+model CatalogCompatibility {
+  itemId   String
+  deviceId String
+  item     CatalogItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  device   Device      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, deviceId])
+}
+
+model CatalogReservation {
+  id         String            @id @default(cuid())
+  reference  String            @unique
+  itemId     String
+  customerId String
+  quantity   Int               @default(1)
+  status     ReservationStatus @default(RESERVED)
+  expiresAt  DateTime
+  item       CatalogItem       @relation(fields: [itemId], references: [id])
+  customer   CustomerProfile   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@index([customerId, status])
+  @@index([itemId, status])
 }
 
 model SaleRequest {

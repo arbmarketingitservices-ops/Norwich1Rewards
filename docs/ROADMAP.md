@@ -38,7 +38,7 @@
 - Participant messaging, cancellation, administrator-assisted disputes, notifications, and audit trail
 - Customer, merchant, and administrator sale dashboards
 
-## v0.5 — Local catalogue
+## v0.5 — Local catalogue (implemented locally)
 
 - Devices, accessories, and spares inventory
 - Normalized device compatibility

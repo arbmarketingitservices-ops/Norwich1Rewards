@@ -51,3 +51,7 @@ Repair leads are limited to active merchants with an active location in the requ
 ## v0.4 — local Sell My Phone marketplace
 
 Customers create persistent device assessments with validated local images and compare purchase offers from eligible merchants. Accepting one offer closes competing offers and opens participant-only messaging, inspection and handover. Merchants may propose a reasoned revised offer after inspection; the customer must explicitly accept or reject it. Open assessments can be cancelled, accepted transactions can be escalated as disputes, and administrators can return disputed sales to inspection or cancel them. Every important state change is auditable and sale activity appears in each role dashboard.
+
+## v0.5 — local catalogue and collection
+
+Used devices, accessories and spare parts are persistent inventory records belonging to a merchant and active shop location. Compatibility is normalized against the shared device catalogue. Customers can search and filter live stock by category and compatible device, then reserve eligible retail items for 48-hour collection. Reservations atomically reduce available stock; cancellation restores it. Merchants move reservations from reserved to ready and collected, with customer notifications and auditable state changes. Trade-only parts are presented separately and cannot be reserved through the retail flow.

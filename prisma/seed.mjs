@@ -31,4 +31,19 @@ for (const name of ["Screen", "Battery", "Charging", "Camera", "Speaker / Microp
   const slug = name.toLowerCase().replaceAll(" / ", "-").replaceAll(" ", "-");
   await prisma.repairCategory.upsert({ where: { slug }, update: {}, create: { name, slug } });
 }
+const seedMerchants=await prisma.merchant.findMany({include:{locations:true},orderBy:{name:"asc"}});
+const seedDevices=await prisma.device.findMany();
+const deviceBySlug=new Map(seedDevices.map(x=>[x.slug,x]));
+const catalogue=[
+  {type:"DEVICE",slug:"iphone-14-128-excellent",title:"iPhone 14 128GB",category:"Apple",description:"Unlocked refurbished phone in excellent condition.",pricePence:44900,conditionLabel:"Excellent",warrantyMonths:12,stockQuantity:2,devices:["apple-iphone-14"]},
+  {type:"DEVICE",slug:"galaxy-s23-256-very-good",title:"Samsung Galaxy S23 256GB",category:"Samsung",description:"Unlocked device, fully tested and locally available.",pricePence:39900,conditionLabel:"Very good",warrantyMonths:12,stockQuantity:1,devices:["samsung-galaxy-s23"]},
+  {type:"DEVICE",slug:"pixel-8-128-refurbished",title:"Google Pixel 8 128GB",category:"Google",description:"Refurbished Pixel with battery and function checks.",pricePence:35900,conditionLabel:"Refurbished",warrantyMonths:6,stockQuantity:2,devices:["google-pixel-8"]},
+  {type:"ACCESSORY",slug:"iphone-14-impact-case",title:"Impact Case",category:"Cases",description:"Protective smoke case with raised screen and camera edges.",pricePence:1900,stockQuantity:8,devices:["apple-iphone-14"]},
+  {type:"ACCESSORY",slug:"usb-c-30w-charger",title:"30W USB-C Charger",category:"Chargers",description:"Fast-charge wall adapter with USB-C cable included.",pricePence:2400,stockQuantity:12,devices:["samsung-galaxy-s23","google-pixel-8"]},
+  {type:"ACCESSORY",slug:"iphone-13-14-glass",title:"Tempered Glass Protector",category:"Screen Protectors",description:"Fitting available in store when collected.",pricePence:1200,stockQuantity:15,devices:["apple-iphone-13","apple-iphone-14"]},
+  {type:"SPARE_PART",slug:"iphone-13-oled-assembly",title:"iPhone 13 Display Assembly",category:"Screens",description:"Premium OLED replacement display for repair professionals.",pricePence:7499,conditionLabel:"Premium OLED",tradeOnly:true,stockQuantity:4,devices:["apple-iphone-13"]},
+  {type:"SPARE_PART",slug:"galaxy-s22-battery",title:"Galaxy S22 Battery",category:"Batteries",description:"Service battery for compatible Galaxy S22 models.",pricePence:3900,conditionLabel:"Service pack",stockQuantity:5,devices:["samsung-galaxy-s22"]},
+  {type:"SPARE_PART",slug:"pixel-7-camera",title:"Pixel 7 Rear Camera",category:"Cameras",description:"Tested original-pull rear camera module.",pricePence:5400,conditionLabel:"Original pull",tradeOnly:true,stockQuantity:1,devices:["google-pixel-7"]}
+];
+for(let i=0;i<catalogue.length;i++){const seed=catalogue[i],merchant=seedMerchants[i%seedMerchants.length],location=merchant.locations[0];const item=await prisma.catalogItem.upsert({where:{slug:seed.slug},update:{stockQuantity:seed.stockQuantity},create:{merchantId:merchant.id,locationId:location.id,type:seed.type,slug:seed.slug,title:seed.title,category:seed.category,description:seed.description,pricePence:seed.pricePence,conditionLabel:seed.conditionLabel,warrantyMonths:seed.warrantyMonths,tradeOnly:seed.tradeOnly??false,stockQuantity:seed.stockQuantity}});for(const slug of seed.devices){const device=deviceBySlug.get(slug);if(device)await prisma.catalogCompatibility.upsert({where:{itemId_deviceId:{itemId:item.id,deviceId:device.id}},update:{},create:{itemId:item.id,deviceId:device.id}})}}
 await prisma.$disconnect();
