@@ -12,6 +12,7 @@ enum UserRole {
   MERCHANT
   ADMIN
 }
+
 enum MerchantStatus {
   DEVELOPMENT
   DEMO
@@ -19,16 +20,19 @@ enum MerchantStatus {
   APPROVED
   SUSPENDED
 }
+
 enum MerchantApplicationStatus {
   PENDING
   APPROVED
   REJECTED
 }
+
 enum MerchantTeamRole {
   OWNER
   MANAGER
   STAFF
 }
+
 enum RepairRequestStatus {
   DRAFT
   OPEN
@@ -38,6 +42,7 @@ enum RepairRequestStatus {
   EXPIRED
   COMPLETED
 }
+
 enum RepairQuoteStatus {
   SUBMITTED
   UPDATED
@@ -46,6 +51,7 @@ enum RepairQuoteStatus {
   WITHDRAWN
   EXPIRED
 }
+
 enum PartQuality {
   COMPATIBLE
   PREMIUM_COMPATIBLE
@@ -54,6 +60,7 @@ enum PartQuality {
   REPAIR_SERVICE_ONLY
   OTHER
 }
+
 enum NotificationType {
   NEW_REPAIR_REQUEST
   NEW_REPAIR_QUOTE
@@ -62,88 +69,132 @@ enum NotificationType {
   MESSAGE_RECEIVED
   REPAIR_COMPLETED
   REVIEW_RECEIVED
+  NEW_SALE_REQUEST
+  NEW_PURCHASE_OFFER
+  PURCHASE_OFFER_ACCEPTED
+  SALE_OFFER_REVISED
+  SALE_COMPLETED
+}
+
+enum SaleRequestStatus {
+  OPEN
+  OFFERED
+  ACCEPTED
+  INSPECTION
+  REVISED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum SaleOfferStatus {
+  SUBMITTED
+  UPDATED
+  ACCEPTED
+  DECLINED
+  REVISION_PENDING
+  REVISED_ACCEPTED
+  REVISED_REJECTED
+}
+
+enum DeviceCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum HandoverMethod {
+  IN_STORE
+  COLLECTION
 }
 
 model User {
-  id            String @id @default(cuid())
-  email         String @unique
-  name          String
-  role          UserRole
-  customer      CustomerProfile?
-  merchantUsers MerchantUser[]
-  notifications Notification[]
-  auditLogs     AuditLog[]
+  id                   String                @id @default(cuid())
+  email                String                @unique
+  name                 String
+  role                 UserRole
+  customer             CustomerProfile?
+  merchantUsers        MerchantUser[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
   reviewedApplications MerchantApplication[] @relation("ApplicationReviewer")
-  repairMessages RepairMessage[]
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  repairMessages       RepairMessage[]
+  saleMessages         SaleMessage[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 }
 
 model CustomerProfile {
-  id       String @id @default(cuid())
-  userId   String @unique
-  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  requests RepairRequest[]
+  id           String          @id @default(cuid())
+  userId       String          @unique
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests     RepairRequest[]
+  saleRequests SaleRequest[]
 }
 
 model City {
-  id        String @id @default(cuid())
-  name      String
-  slug      String @unique
-  country   String @default("GB")
-  merchants Merchant[]
-  locations ShopLocation[]
-  requests  RepairRequest[]
+  id           String                @id @default(cuid())
+  name         String
+  slug         String                @unique
+  country      String                @default("GB")
+  merchants    Merchant[]
+  locations    ShopLocation[]
+  requests     RepairRequest[]
   applications MerchantApplication[]
+  saleRequests SaleRequest[]
 }
 
 model Merchant {
-  id          String @id @default(cuid())
-  name        String
-  slug        String @unique
-  status      MerchantStatus
-  isFictional Boolean @default(true)
-  cityId      String
-  city        City @relation(fields: [cityId], references: [id])
-  users       MerchantUser[]
-  locations   ShopLocation[]
-  quotes      RepairQuote[]
-  acceptedRequests RepairRequest[] @relation("AcceptedMerchant")
-  description String?
-  phone       String?
-  email       String?
-  website     String?
-  applications MerchantApplication[]
-  reviews RepairReview[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String                @id @default(cuid())
+  name             String
+  slug             String                @unique
+  status           MerchantStatus
+  isFictional      Boolean               @default(true)
+  cityId           String
+  city             City                  @relation(fields: [cityId], references: [id])
+  users            MerchantUser[]
+  locations        ShopLocation[]
+  quotes           RepairQuote[]
+  acceptedRequests RepairRequest[]       @relation("AcceptedMerchant")
+  description      String?
+  phone            String?
+  email            String?
+  website          String?
+  applications     MerchantApplication[]
+  reviews          RepairReview[]
+  saleOffers       SaleOffer[]
+  acceptedSales    SaleRequest[]         @relation("AcceptedSaleMerchant")
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 }
 
 model MerchantUser {
-  id         String @id @default(cuid())
+  id         String           @id @default(cuid())
   userId     String
   merchantId String
-  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  merchant   Merchant         @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   teamRole   MerchantTeamRole @default(STAFF)
+
   @@unique([userId, merchantId])
 }
 
 model ShopLocation {
-  id         String @id @default(cuid())
+  id         String   @id @default(cuid())
   merchantId String
   cityId     String
   label      String
   area       String?
   address    String?
   postcode   String?
-  active     Boolean @default(true)
+  active     Boolean  @default(true)
   merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  city       City @relation(fields: [cityId], references: [id])
+  city       City     @relation(fields: [cityId], references: [id])
 }
 
 model MerchantApplication {
-  id            String @id @default(cuid())
+  id            String                    @id @default(cuid())
   cityId        String
   shopName      String
   applicantName String
@@ -158,34 +209,99 @@ model MerchantApplication {
   reviewedById  String?
   reviewedAt    DateTime?
   merchantId    String?
-  city          City @relation(fields: [cityId], references: [id])
-  reviewedBy    User? @relation("ApplicationReviewer", fields: [reviewedById], references: [id])
-  merchant      Merchant? @relation(fields: [merchantId], references: [id])
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  city          City                      @relation(fields: [cityId], references: [id])
+  reviewedBy    User?                     @relation("ApplicationReviewer", fields: [reviewedById], references: [id])
+  merchant      Merchant?                 @relation(fields: [merchantId], references: [id])
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
 }
 
 model Device {
-  id           String @id @default(cuid())
+  id           String          @id @default(cuid())
   manufacturer String
   family       String
   model        String
-  slug         String @unique
-  active       Boolean @default(true)
+  slug         String          @unique
+  active       Boolean         @default(true)
   requests     RepairRequest[]
+  saleRequests SaleRequest[]
+}
+
+model SaleRequest {
+  id                 String             @id @default(cuid())
+  reference          String             @unique
+  customerId         String
+  cityId             String
+  deviceId           String
+  storage            String
+  network            String
+  condition          DeviceCondition
+  batteryHealth      Int?
+  notes              String
+  status             SaleRequestStatus  @default(OPEN)
+  acceptedOfferId    String?            @unique
+  acceptedMerchantId String?
+  completedAt        DateTime?
+  customer           CustomerProfile    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  city               City               @relation(fields: [cityId], references: [id])
+  device             Device             @relation(fields: [deviceId], references: [id])
+  acceptedMerchant   Merchant?          @relation("AcceptedSaleMerchant", fields: [acceptedMerchantId], references: [id])
+  images             SaleRequestImage[]
+  offers             SaleOffer[]        @relation("SaleOffers")
+  acceptedOffer      SaleOffer?         @relation("AcceptedSaleOffer", fields: [acceptedOfferId], references: [id])
+  messages           SaleMessage[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model SaleRequestImage {
+  id        String      @id @default(cuid())
+  requestId String
+  localPath String
+  request   SaleRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+}
+
+model SaleOffer {
+  id                 String          @id @default(cuid())
+  requestId          String
+  merchantId         String
+  amountPence        Int
+  revisedAmountPence Int?
+  handoverMethod     HandoverMethod
+  paymentTiming      String
+  notes              String?
+  revisionReason     String?
+  status             SaleOfferStatus @default(SUBMITTED)
+  request            SaleRequest     @relation("SaleOffers", fields: [requestId], references: [id], onDelete: Cascade)
+  acceptedFor        SaleRequest?    @relation("AcceptedSaleOffer")
+  merchant           Merchant        @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([requestId, merchantId])
+}
+
+model SaleMessage {
+  id        String      @id @default(cuid())
+  requestId String
+  senderId  String
+  body      String
+  request   SaleRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sender    User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
 }
 
 model RepairCategory {
-  id       String @id @default(cuid())
+  id       String          @id @default(cuid())
   name     String
-  slug     String @unique
-  active   Boolean @default(true)
+  slug     String          @unique
+  active   Boolean         @default(true)
   requests RepairRequest[]
 }
 
 model RepairRequest {
-  id                 String @id @default(cuid())
-  reference          String @unique
+  id                 String               @id @default(cuid())
+  reference          String               @unique
   customerId         String
   cityId             String
   deviceId           String
@@ -193,48 +309,48 @@ model RepairRequest {
   description        String
   preferredArea      String?
   preferredTiming    String?
-  status             RepairRequestStatus @default(OPEN)
-  acceptedQuoteId    String? @unique
+  status             RepairRequestStatus  @default(OPEN)
+  acceptedQuoteId    String?              @unique
   acceptedMerchantId String?
-  customer           CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  city               City @relation(fields: [cityId], references: [id])
-  device             Device @relation(fields: [deviceId], references: [id])
-  repairCategory     RepairCategory @relation(fields: [repairCategoryId], references: [id])
-  acceptedMerchant   Merchant? @relation("AcceptedMerchant", fields: [acceptedMerchantId], references: [id])
+  customer           CustomerProfile      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  city               City                 @relation(fields: [cityId], references: [id])
+  device             Device               @relation(fields: [deviceId], references: [id])
+  repairCategory     RepairCategory       @relation(fields: [repairCategoryId], references: [id])
+  acceptedMerchant   Merchant?            @relation("AcceptedMerchant", fields: [acceptedMerchantId], references: [id])
   images             RepairRequestImage[]
-  quotes             RepairQuote[] @relation("RequestQuotes")
-  acceptedQuote      RepairQuote? @relation("AcceptedQuote", fields: [acceptedQuoteId], references: [id])
+  quotes             RepairQuote[]        @relation("RequestQuotes")
+  acceptedQuote      RepairQuote?         @relation("AcceptedQuote", fields: [acceptedQuoteId], references: [id])
   messages           RepairMessage[]
   review             RepairReview?
   completedAt        DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
 }
 
 model RepairMessage {
-  id        String @id @default(cuid())
+  id        String        @id @default(cuid())
   requestId String
   senderId  String
   body      String
   request   RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  sender    User @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  sender    User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
 }
 
 model RepairReview {
-  id         String @id @default(cuid())
-  requestId  String @unique
+  id         String        @id @default(cuid())
+  requestId  String        @unique
   merchantId String
   rating     Int
   comment    String?
   request    RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  merchant   Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
 }
 
 model RepairRequestImage {
-  id        String @id @default(cuid())
+  id        String        @id @default(cuid())
   requestId String
   localPath String
   altText   String?
@@ -242,7 +358,7 @@ model RepairRequestImage {
 }
 
 model RepairQuote {
-  id              String @id @default(cuid())
+  id              String            @id @default(cuid())
   requestId       String
   merchantId      String
   pricePence      Int
@@ -251,32 +367,33 @@ model RepairQuote {
   warrantyMonths  Int
   notes           String?
   status          RepairQuoteStatus @default(SUBMITTED)
-  request         RepairRequest @relation("RequestQuotes", fields: [requestId], references: [id], onDelete: Cascade)
-  acceptedFor     RepairRequest? @relation("AcceptedQuote")
-  merchant        Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  request         RepairRequest     @relation("RequestQuotes", fields: [requestId], references: [id], onDelete: Cascade)
+  acceptedFor     RepairRequest?    @relation("AcceptedQuote")
+  merchant        Merchant          @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
   @@unique([requestId, merchantId])
 }
 
 model Notification {
-  id        String @id @default(cuid())
+  id        String           @id @default(cuid())
   userId    String
   type      NotificationType
   title     String
   entityId  String?
   readAt    DateTime?
-  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
 }
 
 model AuditLog {
-  id         String @id @default(cuid())
+  id         String   @id @default(cuid())
   actorId    String
   action     String
   entityType String
   entityId   String
   metadata   String?
-  actor      User @relation(fields: [actorId], references: [id])
+  actor      User     @relation(fields: [actorId], references: [id])
   createdAt  DateTime @default(now())
 }
