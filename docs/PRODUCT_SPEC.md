@@ -55,3 +55,7 @@ Customers create persistent device assessments with validated local images and c
 ## v0.5 — local catalogue and collection
 
 Used devices, accessories and spare parts are persistent inventory records belonging to a merchant and active shop location. Compatibility is normalized against the shared device catalogue. Customers can search and filter live stock by category and compatible device, then reserve eligible retail items for 48-hour collection. Reservations atomically reduce available stock; cancellation restores it. Merchants move reservations from reserved to ready and collected, with customer notifications and auditable state changes. Trade-only parts are presented separately and cannot be reserved through the retail flow.
+
+## v0.6 — local memberships and offers
+
+Customer and merchant plans are configurable records with explicit pricing, benefits, eligibility and usage limits. Local demo activation does not collect payment. Merchants can verify customer benefit usage, and limits are enforced within each benefit's configured period. Active local offers display terms and plan requirements before redemption; eligible customers receive a unique reference while duplicate, expired, capacity-limited and ineligible redemptions are rejected. Customer dashboards report benefit use and saved offers, while administrators see aggregate local programme activity. Points and settlement remain intentionally excluded.

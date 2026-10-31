@@ -45,7 +45,7 @@
 - Search, filters, location availability, reserve, and collection workflows
 - Retail/trade presentation rules
 
-## v0.6 — Membership and offers
+## v0.6 — Membership and offers (implemented locally)
 
 - Configurable customer and merchant plans
 - Benefits, eligibility, usage limits, verification, and reporting

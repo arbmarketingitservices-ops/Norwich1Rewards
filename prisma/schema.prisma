@@ -131,6 +131,25 @@ enum ReservationStatus {
   EXPIRED
 }
 
+enum PlanAudience {
+  CUSTOMER
+  MERCHANT
+}
+
+enum MembershipStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum OfferStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  EXPIRED
+}
+
 model User {
   id                   String                @id @default(cuid())
   email                String                @unique
@@ -148,12 +167,15 @@ model User {
 }
 
 model CustomerProfile {
-  id           String               @id @default(cuid())
-  userId       String               @unique
-  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  requests     RepairRequest[]
-  saleRequests SaleRequest[]
-  reservations CatalogReservation[]
+  id               String               @id @default(cuid())
+  userId           String               @unique
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requests         RepairRequest[]
+  saleRequests     SaleRequest[]
+  reservations     CatalogReservation[]
+  memberships      CustomerMembership[]
+  benefitUsage     BenefitUsage[]
+  offerRedemptions OfferRedemption[]
 }
 
 model City {
@@ -169,17 +191,17 @@ model City {
 }
 
 model Merchant {
-  id               String                @id @default(cuid())
+  id               String                 @id @default(cuid())
   name             String
-  slug             String                @unique
+  slug             String                 @unique
   status           MerchantStatus
-  isFictional      Boolean               @default(true)
+  isFictional      Boolean                @default(true)
   cityId           String
-  city             City                  @relation(fields: [cityId], references: [id])
+  city             City                   @relation(fields: [cityId], references: [id])
   users            MerchantUser[]
   locations        ShopLocation[]
   quotes           RepairQuote[]
-  acceptedRequests RepairRequest[]       @relation("AcceptedMerchant")
+  acceptedRequests RepairRequest[]        @relation("AcceptedMerchant")
   description      String?
   phone            String?
   email            String?
@@ -187,10 +209,12 @@ model Merchant {
   applications     MerchantApplication[]
   reviews          RepairReview[]
   saleOffers       SaleOffer[]
-  acceptedSales    SaleRequest[]         @relation("AcceptedSaleMerchant")
+  acceptedSales    SaleRequest[]          @relation("AcceptedSaleMerchant")
   inventory        CatalogItem[]
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
+  subscriptions    MerchantSubscription[]
+  localOffers      LocalOffer[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 }
 
 model MerchantUser {
@@ -474,4 +498,103 @@ model AuditLog {
   metadata   String?
   actor      User     @relation(fields: [actorId], references: [id])
   createdAt  DateTime @default(now())
+}
+
+model MembershipPlan {
+  id          String                 @id @default(cuid())
+  slug        String                 @unique
+  name        String
+  audience    PlanAudience
+  description String
+  pricePence  Int
+  interval    String                 @default("MONTHLY")
+  active      Boolean                @default(true)
+  benefits    PlanBenefit[]
+  customers   CustomerMembership[]
+  merchants   MerchantSubscription[]
+  offers      LocalOffer[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+}
+
+model PlanBenefit {
+  id              String         @id @default(cuid())
+  planId          String
+  name            String
+  description     String
+  usageLimit      Int?
+  usagePeriodDays Int?
+  plan            MembershipPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  usage           BenefitUsage[]
+}
+
+model CustomerMembership {
+  id         String           @id @default(cuid())
+  customerId String
+  planId     String
+  status     MembershipStatus @default(ACTIVE)
+  startsAt   DateTime         @default(now())
+  endsAt     DateTime?
+  customer   CustomerProfile  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  plan       MembershipPlan   @relation(fields: [planId], references: [id])
+
+  @@unique([customerId, planId])
+}
+
+model MerchantSubscription {
+  id         String           @id @default(cuid())
+  merchantId String
+  planId     String
+  status     MembershipStatus @default(ACTIVE)
+  startsAt   DateTime         @default(now())
+  endsAt     DateTime?
+  merchant   Merchant         @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  plan       MembershipPlan   @relation(fields: [planId], references: [id])
+
+  @@unique([merchantId, planId])
+}
+
+model BenefitUsage {
+  id         String          @id @default(cuid())
+  benefitId  String
+  customerId String
+  quantity   Int             @default(1)
+  verifiedBy String?
+  benefit    PlanBenefit     @relation(fields: [benefitId], references: [id], onDelete: Cascade)
+  customer   CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
+
+  @@index([customerId, benefitId, createdAt])
+}
+
+model LocalOffer {
+  id              String            @id @default(cuid())
+  merchantId      String
+  requiredPlanId  String?
+  slug            String            @unique
+  title           String
+  description     String
+  terms           String
+  status          OfferStatus       @default(ACTIVE)
+  startsAt        DateTime          @default(now())
+  endsAt          DateTime?
+  redemptionLimit Int?
+  merchant        Merchant          @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  requiredPlan    MembershipPlan?   @relation(fields: [requiredPlanId], references: [id])
+  redemptions     OfferRedemption[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model OfferRedemption {
+  id         String          @id @default(cuid())
+  reference  String          @unique
+  offerId    String
+  customerId String
+  verifiedAt DateTime?
+  offer      LocalOffer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  customer   CustomerProfile @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime        @default(now())
+
+  @@unique([offerId, customerId])
 }
