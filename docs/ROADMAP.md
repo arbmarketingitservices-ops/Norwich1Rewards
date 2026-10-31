@@ -58,6 +58,13 @@
 - Administrator marketplace reporting across repairs, sales, reservations, inventory, memberships and offers
 - Production services, external delivery channels and deployment remain deferred
 
+## v0.8 — Merchant catalogue management (implemented locally)
+
+- Owner and manager inventory publishing with staff read-only access
+- Listing type, category, pricing, stock, condition, warranty and trade presentation
+- Normalized compatible-device selection and active shop-location ownership
+- Pause, reactivate and sold-out controls with auditable changes
+
 ## Later
 
 Payments, live billing, broader city rollout, POS integrations, operational analytics, and richer notifications will follow validated workflows and explicit commercial decisions.

@@ -34,7 +34,7 @@ pnpm run start  # Run the production build
 
 ## Current status
 
-Local v0.7 build: all marketplace workflows are persistent through Prisma/SQLite, with a notification centre and administrator operational reporting covering repairs, device sales, inventory, reservations, memberships and local offers. Payments, external notification delivery and points settlement are not connected.
+Local v0.8 build: all marketplace workflows are persistent through Prisma/SQLite. Merchant owners and managers can publish and maintain compatible local inventory, while notifications and administrator reporting support operations across repairs, device sales, reservations, memberships and offers. Payments and production integrations are not connected.
 
 ## Project documentation
 

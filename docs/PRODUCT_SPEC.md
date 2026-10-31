@@ -63,3 +63,7 @@ Customer and merchant plans are configurable records with explicit pricing, bene
 ## v0.7 — local operations
 
 Each development user has a persistent notification centre with unread state, bulk read handling and contextual links back to relevant repair and device-sale workflows. Administrators can inspect local operational counts and status funnels covering repairs, device sales, catalogue stock, reservations, memberships and offer redemption. This reporting is intentionally operational rather than financial; external notification delivery, production monitoring and revenue reporting remain deployment-stage concerns.
+
+## v0.8 — merchant catalogue management
+
+Merchant owners and managers can create local inventory listings attached to an active shop location. Listings capture product type, category, description, price, quantity, quality or condition, warranty, retail or trade presentation and normalized compatible devices. Owners and managers can update price, stock and publication state; staff retain read-only access. Every catalogue change is auditable and customer-facing availability reflects the latest active stock.
