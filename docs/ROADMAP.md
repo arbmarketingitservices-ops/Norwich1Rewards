@@ -51,6 +51,13 @@
 - Benefits, eligibility, usage limits, verification, and reporting
 - Local offers; rewards remain deliberately limited until settlement rules are agreed
 
+## v0.7 — Local operations (implemented locally)
+
+- Persistent notification centre with read and unread handling
+- Workflow-aware links from notifications into repair and sale records
+- Administrator marketplace reporting across repairs, sales, reservations, inventory, memberships and offers
+- Production services, external delivery channels and deployment remain deferred
+
 ## Later
 
 Payments, live billing, broader city rollout, POS integrations, operational analytics, and richer notifications will follow validated workflows and explicit commercial decisions.

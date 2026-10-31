@@ -59,3 +59,7 @@ Used devices, accessories and spare parts are persistent inventory records belon
 ## v0.6 — local memberships and offers
 
 Customer and merchant plans are configurable records with explicit pricing, benefits, eligibility and usage limits. Local demo activation does not collect payment. Merchants can verify customer benefit usage, and limits are enforced within each benefit's configured period. Active local offers display terms and plan requirements before redemption; eligible customers receive a unique reference while duplicate, expired, capacity-limited and ineligible redemptions are rejected. Customer dashboards report benefit use and saved offers, while administrators see aggregate local programme activity. Points and settlement remain intentionally excluded.
+
+## v0.7 — local operations
+
+Each development user has a persistent notification centre with unread state, bulk read handling and contextual links back to relevant repair and device-sale workflows. Administrators can inspect local operational counts and status funnels covering repairs, device sales, catalogue stock, reservations, memberships and offer redemption. This reporting is intentionally operational rather than financial; external notification delivery, production monitoring and revenue reporting remain deployment-stage concerns.

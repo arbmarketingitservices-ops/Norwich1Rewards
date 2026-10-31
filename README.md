@@ -34,7 +34,7 @@ pnpm run start  # Run the production build
 
 ## Current status
 
-Local v0.6 build: merchant onboarding, repairs, Sell My Phone, catalogue reservations, memberships and local offers are persistent through Prisma/SQLite. Plans expose clear eligibility and usage limits; merchants verify benefits and customers save eligible offers using local redemption references. Payments and points settlement are not connected.
+Local v0.7 build: all marketplace workflows are persistent through Prisma/SQLite, with a notification centre and administrator operational reporting covering repairs, device sales, inventory, reservations, memberships and local offers. Payments, external notification delivery and points settlement are not connected.
 
 ## Project documentation
 
