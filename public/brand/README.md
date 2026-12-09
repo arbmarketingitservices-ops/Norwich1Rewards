@@ -1,5 +1,12 @@
 # OneARBTech brand assets
 
-`mark-fallback.svg` is the temporary N1 application mark. Replace it with the approved production mark while preserving its filename, square view box, and transparent background, or update `BrandLogo` and application metadata together.
+The approved OneARBTech lockup uses an emerald ARB wordmark and the tagline **AI Powered Device Diagnostics & Repair Network**.
 
-Future approved assets should live here with explicit variants for the horizontal logo, square app icon, monochrome email mark, and PWA maskable icon. Do not place generated logo concepts or unapproved cathedral artwork in this directory.
+| Asset | Use |
+| --- | --- |
+| `onearbtech-logo-approved.png` | Full OneARBTech logo and tagline |
+| `onearbtech-emblem.png` | Shared header and footer mark and browser icon |
+| `onearbtech-hero-journey.webp` | Homepage hero about checking, comparing, selling and shopping |
+| `fixsnap-ai-diagnostics-logo.png` | Full FixSnap AI Diagnostics logo |
+| `fixsnap-ai-emblem.png` | Device Care and guided diagnostics widget mark |
+| `fixsnap-hero-touch-check.webp` | Device Care hero |

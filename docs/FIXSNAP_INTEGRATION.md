@@ -6,6 +6,12 @@ At the symptoms step, select **View sample report** for a labelled example with 
 
 ## Required source review
 
+### Hosted Netlify preview
+
+Enable project visitor protection in Netlify first. For a separate staging project, protect production and previews since its main URL is a production deploy in Netlify terminology. For a pull-request preview on the live project, protect previews only.
+
+Set `FIXSNAP_PREVIEW_PASSWORD` to a random password of at least 24 characters in that deploy context, with both runtime and build access so Next.js middleware and server routes can read it. Set `GEMINI_API_KEY` as a Functions-only secret for the same context. Redeploy and sign in to the app prompt as `fixsnap` using the preview password. Verify anonymous Device Care and diagnostic requests are blocked before testing a real report. Keep the preview password out of the public launch environment.
+
 Inspect the archive's license, framework, API routes, persistence model, image handling, provider calls, secrets, tests, and migrations. Map every report to exactly one authenticated OneARBTech customer and optionally one repair request.
 
 ## Minimum launch controls

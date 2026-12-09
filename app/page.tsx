@@ -16,15 +16,19 @@ export default function Home(){return <>
     <div className="container-page grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
       <div>
         <p className="text-sm font-bold text-teal-800">Norwich’s local phone marketplace</p>
-        <h1 className="mt-4 text-5xl font-black leading-[1.04] tracking-tight sm:text-6xl">Find the right fix for your phone.</h1>
-        <p className="mt-5 max-w-lg text-lg leading-8 text-slate-700">Start with FixSnap, compare repair quotes from local shops, or find your next phone in Norwich.</p>
+        <h1 className="mt-4 text-5xl font-black leading-[1.04] tracking-tight sm:text-6xl">From your first device check to your next phone.</h1>
+        <p className="mt-5 max-w-lg text-lg leading-8 text-slate-700">Start with FixSnap, compare local repair quotes, sell a phone you no longer use, or shop refurbished devices and accessories from Norwich businesses.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/device-care" className="button-dark">Explore FixSnap <ArrowRight size={18}/></Link>
           <Link href="/repairs" className="button-outline">Get repair quotes</Link>
         </div>
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold text-teal-800">
+          <Link href="/sell" className="underline underline-offset-4">Sell my phone</Link>
+          <Link href="/devices" className="underline underline-offset-4">Shop refurbished phones</Link>
+        </div>
       </div>
       <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-mint">
-        <Image src="/brand/onearbtech-hero.webp" alt="Smartphones displayed on mint and navy stands" fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover"/>
+        <Image src="/brand/onearbtech-hero-journey.webp" alt="Illustration of device checks, phone comparison, and refurbished phones and accessories" fill priority sizes="(min-width: 1200px) 540px, (min-width: 1024px) 50vw, 100vw" className="object-cover"/>
       </div>
     </div>
   </section>

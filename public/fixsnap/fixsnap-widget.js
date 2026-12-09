@@ -75,7 +75,7 @@
       let body = "";
       if (s.step === "intro") {
         body = `
-          <span class="badge">FixSnap AI device check</span>
+          <div class="widget-brand"><img src="/brand/fixsnap-ai-emblem.png" width="36" height="36" alt=""><span>FixSnap AI Diagnostics</span></div>
           <h2>Check your phone's condition</h2>
           <p>Run the tests available in this browser, describe the issue and optionally add photos. Results are preliminary and may need technician inspection.</p>
           <label>Device make and model
@@ -145,6 +145,7 @@
         <style>
           :host{display:block;max-width:560px;margin:0 auto;font:16px/1.5 system-ui,sans-serif;color:#0f172a}
           *{box-sizing:border-box}.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px;box-shadow:0 4px 20px #0000000d}
+          .widget-brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#0b2039}
           h2{font-size:1.35rem;margin:10px 0}h3{font-size:1rem}p{color:#475569;margin:8px 0 16px}
           label{display:block;font-weight:600;margin:14px 0}input[type=text],input[type=file]{display:block;width:100%;margin-top:7px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
           .btn{width:100%;border:0;border-radius:10px;padding:12px 15px;margin:6px 0;background:#0b2039;color:white;font:600 1rem system-ui;cursor:pointer}

@@ -2,7 +2,7 @@
 
 OneARBTech is a mobile-first local marketplace connecting customers with independent phone shops and repair businesses. The first market is Norwich, UK, while the product and domain architecture are designed to support more cities later.
 
-**One platform. Endless possibilities.**
+**AI Powered Device Diagnostics & Repair Network**
 
 This foundation makes the core journeys visible and testable with local demo data. Production authentication, payments, checkout, persistent production storage, and the FixSnap engine are not yet connected. The Device Care widget and secure server-side integration boundary are ready for that engine.
 
