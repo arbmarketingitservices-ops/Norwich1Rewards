@@ -1,8 +1,8 @@
-# Norwich One Product Specification
+# OneARBTech Product Specification
 
 ## Vision
 
-Norwich One is one place for local mobile services. It connects customers with trusted independent phone shops and repair businesses, beginning in Norwich and designed to expand to other cities.
+OneARBTech is one place for local mobile services. It connects customers with trusted independent phone shops and repair businesses, beginning in Norwich and designed to expand to other cities.
 
 The primary proposition is a local marketplace—not a points programme. Customers should eventually be able to repair, buy, sell, and find accessories or spare parts through participating businesses.
 

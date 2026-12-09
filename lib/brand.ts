@@ -1,0 +1,13 @@
+const publicUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+export const brand = {
+  name: process.env.NEXT_PUBLIC_BRAND_NAME || "OneARBTech",
+  tagline: process.env.NEXT_PUBLIC_BRAND_TAGLINE || "One platform. Endless possibilities.",
+  url: publicUrl,
+  domain: process.env.NEXT_PUBLIC_PRIMARY_DOMAIN || "onearbtech.com",
+  parentLine: process.env.NEXT_PUBLIC_BRAND_PARENT_LINE || "An ARB IT Services innovation",
+  colours: {
+    navy: "#0B2039",
+    emerald: "#10B981",
+  },
+} as const;

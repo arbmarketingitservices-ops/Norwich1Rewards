@@ -3,12 +3,13 @@ import "./globals.css";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { DevUserSwitcher } from "@/components/dev-user-switcher";
+import { brand } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://norwichone.co.uk"),
-  title: { default: "Norwich One | Norwich's local mobile marketplace", template: "%s | Norwich One" },
+  metadataBase: new URL(brand.url),
+  title: { default: `${brand.name} | Norwich's local mobile marketplace`, template: `%s | ${brand.name}` },
   description: "Compare local phone repair quotes, sell your phone, and discover devices, accessories and parts from Norwich businesses.",
-  openGraph: { title: "Norwich One", description: "One place for Norwich mobile services.", type: "website", locale: "en_GB" },
+  openGraph: { title: brand.name, description: brand.tagline, type: "website", locale: "en_GB" },
   icons: { icon: "/favicon.svg" },
 };
 

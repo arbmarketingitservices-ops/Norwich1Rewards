@@ -1,4 +1,4 @@
-# Norwich One brand assets
+# OneARBTech brand assets
 
 `mark-fallback.svg` is the temporary N1 application mark. Replace it with the approved production mark while preserving its filename, square view box, and transparent background, or update `BrandLogo` and application metadata together.
 

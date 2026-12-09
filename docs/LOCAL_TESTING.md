@@ -36,6 +36,6 @@ Use the amber development switcher above the header.
 6. Expand **Choose this quotation** and confirm one.
 7. Switch to the winner and confirm accepted work appears.
 8. Switch to another merchant and confirm the request is not a new lead.
-9. Switch to **Norwich One Admin · admin** and inspect the request and quote history.
+9. Switch to **OneARBTech Admin · admin** and inspect the request and quote history.
 
 Fictional merchants are labelled. iTech Norwich is a development-only fixture with no invented real-world details.

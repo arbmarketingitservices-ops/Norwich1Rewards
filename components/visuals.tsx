@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { LucideIcon } from "lucide-react";
 import { BatteryCharging, Cable, Camera, Car, CirclePower, HeartPulse, Headphones, PackageSearch, Shield, ShieldCheck, Smartphone, Speaker, Watch, Wrench, Zap } from "lucide-react";
+import { brand } from "@/lib/brand";
 
 export type VisualKind = "repair" | "sell" | "device" | "accessory" | "spare" | "care";
 
@@ -14,9 +15,9 @@ const visualAssets: Record<VisualKind, { src: string; alt: string; icon: LucideI
 };
 
 export function BrandLogo({ inverse = false, compact = false }: { inverse?: boolean; compact?: boolean }) {
-  return <span className="inline-flex items-center gap-2.5" aria-label="Norwich One">
-    <Image src="/brand/mark-fallback.svg" alt="" width={36} height={36} priority className="size-9 rounded-xl" />
-    {!compact && <span className={`text-xl font-black tracking-tight ${inverse ? "text-white" : "text-ink"}`}>Norwich One</span>}
+  return <span className="inline-flex items-center gap-2.5" aria-label={brand.name}>
+    <Image src="/brand/onearbtech-mark.svg" alt="" width={36} height={36} priority className="size-9 rounded-xl" />
+    {!compact && <span className={`text-xl font-black tracking-tight ${inverse ? "text-white" : "text-ink"}`}>{brand.name}</span>}
   </span>;
 }
 

@@ -1,4 +1,4 @@
-# Norwich One Architecture
+# OneARBTech Architecture
 
 ## Technical direction
 

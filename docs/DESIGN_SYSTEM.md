@@ -1,8 +1,8 @@
-# Norwich One Design System
+# OneARBTech Design System
 
 ## Visual direction
 
-Norwich One combines the clarity of a modern UK fintech product with the practical visual language of a local technology marketplace. The interface stays restrained: imagery identifies devices, categories, parts, and merchants rather than acting as decoration.
+OneARBTech combines the clarity of a modern UK fintech product with the practical visual language of a local technology marketplace. The interface stays restrained: imagery identifies devices, categories, parts, and merchants rather than acting as decoration.
 
 ## Colour
 
@@ -48,7 +48,7 @@ Generated demo assets can be replaced without changing layouts by retaining thei
 
 ## Brand assets
 
-Approved assets belong in `/public/brand/`. `mark-fallback.svg` is the temporary N1 mark and is consumed only through `BrandLogo`, making the final Norwich One identity replaceable in headers, dashboards, authentication screens, email templates, and future PWA assets. The final production logo must be supplied by the product owner; no cathedral-inspired logo has been invented in this sprint.
+Approved assets belong in `/public/brand/`. `mark-fallback.svg` is the temporary N1 mark and is consumed only through `BrandLogo`, making the final OneARBTech identity replaceable in headers, dashboards, authentication screens, email templates, and future PWA assets. The final production logo must be supplied by the product owner; no cathedral-inspired logo has been invented in this sprint.
 
 ## Responsive principles
 

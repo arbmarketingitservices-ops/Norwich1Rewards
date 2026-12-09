@@ -1,5 +1,5 @@
 {
-  "name": "norwich-one",
+  "name": "onearbtech",
   "version": "0.1.0",
   "private": true,
   "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "eslint .", "test": "node --experimental-strip-types --test tests/repair-rules.test.ts tests/merchant-rules.test.ts tests/sale-rules.test.ts tests/catalog-rules.test.ts", "db:generate": "prisma generate", "db:migrate": "prisma migrate dev", "db:seed": "prisma db seed", "db:reset": "prisma migrate reset --force" },
