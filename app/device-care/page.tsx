@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
 import { createElement } from "react";
+import { InstallApp } from "@/components/install-app";
 import { isFixSnapAvailable } from "@/lib/fixsnap-availability";
 
 export const metadata: Metadata = { title: "Device diagnostic", description: "Use FixSnap AI to understand a device problem before comparing local repair options." };
@@ -44,6 +45,7 @@ export default function DeviceCarePage() {
       <div className="mt-8 rounded-2xl bg-mint p-5 text-slate-800">
         <p>{diagnosticsAvailable ? "Try the guided checks below and choose a live or sample report." : "Guided checks are currently unavailable on this deployment."}</p>
         <Link href="/repairs" className="mt-2 inline-block font-bold underline">Get local repair quotes</Link>
+        <InstallApp />
       </div>
     </section>
     {diagnosticsAvailable && <section className="bg-cloud py-12">

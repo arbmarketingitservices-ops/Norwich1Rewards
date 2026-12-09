@@ -16,9 +16,9 @@ const visualAssets: Record<VisualKind, { src: string; alt: string; icon: LucideI
 
 export function BrandLogo({ inverse = false, compact = false }: { inverse?: boolean; compact?: boolean }) {
   return <span className="inline-flex items-center gap-2.5" aria-label={brand.name}>
-    <Image src="/brand/onearbtech-emblem.png" alt="" width={40} height={40} className="size-10 rounded-lg bg-white" />
+    <Image src="/brand/onearbtech-blue-96.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-lg" />
     {!compact && <span className={`text-xl font-black tracking-tight ${inverse ? "text-white" : "text-ink"}`}>
-      {brand.name === "OneARBTech" ? <>One<span className={inverse ? "text-emerald-300" : "text-emerald-700"}>ARB</span>Tech</> : brand.name}
+      {brand.name === "OneARBTech" ? <>one<span className={inverse ? "text-cyan-300" : "text-blue-700"}>ARB</span>Tech</> : brand.name}
     </span>}
   </span>;
 }

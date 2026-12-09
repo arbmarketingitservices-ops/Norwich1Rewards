@@ -26,8 +26,11 @@
           microphone: { status: "not_tested", observations: [] },
           speaker: { status: "not_tested", observations: [] },
           motion: { status: "not_tested", observations: [] },
-          camera: { status: "not_tested", observations: [] }
+          camera: { status: "not_tested", observations: [] },
+          charging: { status: "not_tested", observations: [] },
+          battery: { status: "not_tested", observations: [] }
         },
+        power: {},
         symptoms: [],
         imagesBase64: [],
         result: null,
@@ -60,6 +63,11 @@
       this.state.step = step;
       this.render();
       if (step === "touch") this.initTouchGrid();
+      const heading = this.shadowRoot.querySelector("h2");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
     }
 
     render() {
@@ -84,19 +92,20 @@
           <button class="btn" id="start-on-device">Test this phone</button>
           <button class="btn secondary" id="start-second-device">Use another device (photos and symptoms)</button>`;
       } else if (s.step === "touch") {
-        body = `<h2>Touchscreen coverage test</h2>
-          <p>Tap and drag across the grid. This checks whether touch input is received in the tested areas; it does not detect every display defect.</p>
-          <p><strong id="touch-pct">0%</strong> coverage</p>
+        body = `<div><h2>Touchscreen coverage test</h2>
+          <p>Drag across the grid to cover the usable browser screen. Browser controls and system gestures are outside the test area.</p>
+          <p><strong id="touch-pct">0%</strong> coverage</p></div>
           <canvas id="touch-canvas" aria-label="Touchscreen test grid"></canvas>
-          <button class="btn secondary" id="skip-touch">Skip / screen unresponsive</button>`;
+          <button class="btn secondary" id="skip-touch">Finish touch check</button>`;
       } else if (s.step === "audio") {
         body = `<h2>Speaker and microphone check</h2>
           <p>Play a short tone, listen to the speaker, then record a brief microphone sample. The microphone recording does not objectively measure speaker quality.</p>
           <button class="btn" id="play-tone">Play speaker test tone</button>
           <div class="choice-row">
-            <button class="btn secondary" id="speaker-ok">I heard it clearly</button>
-            <button class="btn secondary" id="speaker-bad">No / distorted sound</button>
+            <button class="btn secondary" id="speaker-ok" aria-pressed="${s.tests.speaker.status === "customer_confirmed"}">I heard it clearly</button>
+            <button class="btn secondary" id="speaker-bad" aria-pressed="${s.tests.speaker.status === "customer_reported_issue"}">No / distorted sound</button>
           </div>
+          <p id="speaker-status" role="status"></p>
           <button class="btn" id="mic-test">Test microphone</button>
           <p id="audio-status" aria-live="polite"></p>
           <button class="btn secondary" id="skip-audio">Continue to motion</button>`;
@@ -105,7 +114,27 @@
           <p>Allow access if prompted, then gently move the phone. This only checks whether motion readings are available; it cannot identify impact damage or certify sensor accuracy.</p>
           <button class="btn" id="run-motion">Start motion check</button>
           <p id="motion-status" aria-live="polite"></p>
-          <button class="btn secondary" id="skip-motion">Continue to camera</button>`;
+          <button class="btn secondary" id="skip-motion">Continue to charging and battery</button>`;
+      } else if (s.step === "power") {
+        body = `<h2>Charging and battery check</h2>
+          <p>Skip the cable check if the phone is unusually hot, swollen, wet, or visibly damaged around the port.</p>
+          <p>Start unplugged and tap <strong>Record baseline</strong>. Then connect a known-good wired charger, wait for the charging indicator, and tap <strong>Record connected state</strong>. Keep wireless charging off for this check.</p>
+          <button class="btn" id="power-before">Record baseline</button>
+          <button class="btn secondary" id="power-after" disabled>Record connected state</button>
+          <p id="power-status" role="status">Waiting for baseline.</p>
+          <label>What did the phone show when you connected the cable?
+            <select id="charge-indicator">
+              <option value="">Not checked</option>
+              <option value="Charging indicator appeared">Charging indicator appeared</option>
+              <option value="Charging indicator did not appear">Charging indicator did not appear</option>
+              <option value="Charging indicator repeatedly appeared and disappeared">Indicator appeared and disappeared</option>
+            </select>
+          </label>
+          <label>Battery health or maximum capacity shown in phone settings (optional)
+            <input id="battery-health" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="Percentage, if available">
+          </label>
+          <p>A brief charge reading cannot establish battery health, charge speed or whether the port is faulty. The percentage above is reported by you from phone settings.</p>
+          <button class="btn" id="power-done">Continue to camera</button>`;
       } else if (s.step === "camera_photos") {
         body = `<h2>Camera access and damage photos</h2>
           <p>Camera access confirms that a camera stream can be opened. It does not verify focus, image quality or every camera module.</p>
@@ -115,6 +144,7 @@
             <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" multiple>
           </label>
           <p>Photos selected: ${s.imagesBase64.length}/${MAX_IMAGES}</p>
+          ${s.imagesBase64.length ? '<button class="btn secondary" id="clear-photos">Remove selected photos</button>' : ""}
           <button class="btn" id="next-symptoms">Continue</button>`;
       } else if (s.step === "symptoms") {
         body = `<h2>What issues are you noticing?</h2>
@@ -129,11 +159,14 @@
         body = `<span class="badge">${s.result.sample ? "Sample report · no AI used" : `Report ${escapeHTML(s.result.reportId)}`}</span>
           <h2>${escapeHTML(result.primary_fault)}</h2>
           <div class="report-box">
-            <p><strong>Assessment confidence:</strong> ${escapeHTML(result.confidence_level)} (not a calibrated probability)</p>
+            <p><strong>Evidence strength:</strong> ${escapeHTML(result.confidence_level)}. ${escapeHTML(result.confidence_reason || "Browser checks observe selected behaviours. Internal faults require inspection.")}</p>
             <p><strong>Alternative possibility:</strong> ${escapeHTML(result.secondary_possibility)}</p>
             <p><strong>Recommended next step:</strong> ${escapeHTML(result.recommended_next_test)}</p>
             <p><strong>Customer advice:</strong> ${escapeHTML(result.customer_advice)}</p>
           </div>
+          <h3>Photo review</h3>
+          ${this.renderPhotoReview(result.photos)}
+          ${!s.result.sample && s.scanMode === "on_device" ? this.renderRecordedChecks() : ""}
           <h3>Evidence and limitations</h3>
           <ul>${(result.evidence ?? []).map(x => `<li>${escapeHTML(x)}</li>`).join("")}</ul>
           <p>${escapeHTML(result.technician_note)}</p><a href="/repairs">Compare local repair quotes</a><button class="btn secondary" id="restart">Start again</button>`;
@@ -147,14 +180,17 @@
           *{box-sizing:border-box}.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:22px;box-shadow:0 4px 20px #0000000d}
           .widget-brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#0b2039}
           h2{font-size:1.35rem;margin:10px 0}h3{font-size:1rem}p{color:#475569;margin:8px 0 16px}
-          label{display:block;font-weight:600;margin:14px 0}input[type=text],input[type=file]{display:block;width:100%;margin-top:7px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
+          label{display:block;font-weight:600;margin:14px 0}input[type=text],input[type=file],input[type=number],select{display:block;width:100%;margin-top:7px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
           .btn{width:100%;border:0;border-radius:10px;padding:12px 15px;margin:6px 0;background:#0b2039;color:white;font:600 1rem system-ui;cursor:pointer}
           .btn:disabled{opacity:.6;cursor:wait}.secondary{background:#f1f5f9;color:#1e293b}.choice-row{display:flex;gap:8px}.choice-row .btn{flex:1}
           .chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chip{padding:10px;text-align:left;background:white;border:1px solid #cbd5e1;border-radius:8px}
-          .chip.active{border-color:#0b2039;background:#eff6ff;color:#1d4ed8}.badge{display:inline-block;background:#dcfce7;color:#166534;padding:4px 9px;border-radius:99px;font-size:.8rem;font-weight:700}
-          #touch-canvas{width:100%;height:300px;border:1px solid #cbd5e1;border-radius:9px;touch-action:none}.report-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px}
+          .chip.active{border-color:#0b2039;background:#eff6ff;color:#1d4ed8}.badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;background:#dcfce7;color:#166534;padding:4px 9px;border-radius:99px;font-size:.8rem;font-weight:700}
+          .touch-screen{position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;background:#fff;padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 6px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 6px)}
+          .touch-screen h2,.touch-screen p{margin:0}.touch-screen p{font-size:.85rem}.touch-screen .btn{margin:0}
+          #touch-canvas{display:block;width:100%;height:100%;min-height:0;border:1px solid #cbd5e1;border-radius:5px;touch-action:none}.report-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px}
+          .choice-row [aria-pressed="true"]{background:#d1fae5;color:#064e3b;box-shadow:inset 0 0 0 2px #059669}
           @media(max-width:420px){.chip-grid{grid-template-columns:1fr}.choice-row{display:block}}
-        </style><div class="card">${body}</div>`;
+        </style><div class="${s.step === "touch" ? "touch-screen" : "card"}">${body}</div>`;
       this.bindEvents();
     }
 
@@ -163,6 +199,9 @@
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       const cols = 6, rows = 10;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      this._cleanup.push(() => { document.body.style.overflow = previousOverflow; });
       this._touchCells = new Set();
       this._touchComplete = false;
       const draw = () => {
@@ -192,7 +231,7 @@
         if (counter) counter.textContent = `${pct}%`;
         if (pct === 100 && !this._touchComplete) {
           this._touchComplete = true;
-          this.state.tests.touch = {status:"observed",observations:["All 60 grid cells received pointer input; this is not a full panel validation."]};
+          this.recordTouchCoverage();
           setTimeout(() => { if (this.isConnected && this.state.step === "touch") this.goToStep("audio"); }, 350);
         }
       };
@@ -205,6 +244,108 @@
         window.removeEventListener("resize", resize);
       });
       draw();
+    }
+
+    recordTouchCoverage() {
+      const count = this._touchCells.size;
+      this.state.tests.touch = {
+        status: count ? "observed" : "not_tested",
+        observations: [`${count} of 60 cells registered input (${Math.round(count / 60 * 100)}%). ${60 - count} unverified. Untouched cells do not prove a fault.`],
+      };
+    }
+
+    renderRecordedChecks() {
+      const checks = [["Touchscreen", "touch"], ["Wired charging check", "charging"], ["Battery readings", "battery"]];
+      return `<h3>Recorded device checks</h3><dl>${checks.map(([label, key]) => {
+        const { observations } = this.state.tests[key];
+        return `<dt><strong>${label}</strong></dt><dd><p>${escapeHTML(observations.join(" ") || "Not checked.")}</p></dd>`;
+      }).join("")}</dl>`;
+    }
+
+    async capturePower(phase) {
+      const stepStatus = this.shadowRoot.getElementById("power-status");
+      const beforeButton = this.shadowRoot.getElementById("power-before");
+      const afterButton = this.shadowRoot.getElementById("power-after");
+      beforeButton.disabled = true;
+      afterButton.disabled = true;
+      stepStatus.textContent = "Reading the browser battery status…";
+      let reading;
+      try {
+        if (typeof navigator.getBattery === "function") {
+          const battery = await navigator.getBattery();
+          if (typeof battery.charging === "boolean" && Number.isFinite(battery.level) && battery.level >= 0 && battery.level <= 1) {
+            reading = { charging: battery.charging, level: Math.round(battery.level * 100) };
+          }
+        }
+      } catch {
+        // The system indicator remains available as a manual observation.
+      }
+      if (!stepStatus.isConnected) return;
+      beforeButton.disabled = false;
+      if (!reading) {
+        this.state.power.unsupported = true;
+        stepStatus.textContent = "Battery readings are unavailable in this browser. Use the phone’s charging indicator below.";
+        return;
+      }
+      if (phase === "before") {
+        this.state.power = { before: reading };
+      } else {
+        this.state.power.after = reading;
+      }
+      afterButton.disabled = false;
+      const description = (snapshot) => `${snapshot.charging ? "charging reported" : "charging not reported"}, ${snapshot.level}%`;
+      const { before, after } = this.state.power;
+      stepStatus.textContent = `Unplugged baseline: ${description(before)}. ${after ? `Connected reading: ${description(after)}.` : "Now connect the cable."}`;
+    }
+
+    finishPowerCheck() {
+      const indicator = this.shadowRoot.getElementById("charge-indicator").value;
+      const health = this.shadowRoot.getElementById("battery-health");
+      if (!health.reportValidity()) return;
+      const { before, after, unsupported } = this.state.power;
+      const charging = [];
+      const battery = [];
+      if (before && after) {
+        const state = (reading) => reading.charging ? "charging reported" : "charging not reported";
+        charging.push(`Browser before connection: ${state(before)}. Browser after connection: ${state(after)}.`);
+        charging.push(!before.charging && after.charging ? "A charging-state change was observed." : "No change to charging was verified. This is inconclusive for port condition.");
+      } else if (before) {
+        charging.push("Only a baseline was captured. Cable response was not verified.");
+      } else if (unsupported) {
+        charging.push("Browser charging telemetry was unavailable.");
+      }
+      if (indicator) charging.push(`Customer reported: ${indicator.toLowerCase()}.`);
+      if (before) battery.push(`Browser-reported charge level: ${before.level}% at baseline${after ? `, ${after.level}% after connecting` : ""}. These are charge readings, not battery health or drain measurements.`);
+      else if (unsupported) battery.push("Browser battery level was unavailable.");
+      if (health.value !== "") battery.push(`Customer reported ${health.valueAsNumber}% battery health or maximum capacity from phone settings.`);
+      this.state.tests.charging = { status: before && after ? "observed" : indicator ? "customer_reported" : unsupported ? "unsupported" : "not_tested", observations: charging };
+      this.state.tests.battery = { status: before ? "observed" : health.value !== "" ? "customer_reported" : unsupported ? "unsupported" : "not_tested", observations: battery };
+      this.goToStep("camera_photos");
+    }
+
+    recordSpeaker(clearly) {
+      const message = clearly ? "Recorded: you heard the tone clearly." : "Recorded: you heard no sound or distorted sound.";
+      this.state.tests.speaker = {
+        status: clearly ? "customer_confirmed" : "customer_reported_issue",
+        observations: [message],
+      };
+      this.shadowRoot.getElementById("speaker-ok").setAttribute("aria-pressed", String(clearly));
+      this.shadowRoot.getElementById("speaker-bad").setAttribute("aria-pressed", String(!clearly));
+      this.shadowRoot.getElementById("speaker-status").textContent = message;
+    }
+
+    async requestMedia(kind) {
+      if (!window.isSecureContext) throw new Error("Open Device Care over HTTPS to use this check.");
+      const policy = document.permissionsPolicy || document.featurePolicy;
+      if (policy?.allowsFeature(kind) === false) throw new Error(`This page's permissions policy blocks the ${kind}. Open Device Care directly in your browser.`);
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error(`This browser does not expose ${kind} access. Try Safari or Chrome.`);
+      try {
+        return await navigator.mediaDevices.getUserMedia(kind === "camera" ? {video:{facingMode:{ideal:"environment"}}} : {audio:true});
+      } catch (error) {
+        if (error.name === "NotAllowedError") throw new Error(`Allow the ${kind} in this site's browser settings, then try again.`);
+        if (error.name === "NotFoundError") throw new Error(`No ${kind} was found by this browser.`);
+        throw new Error(`Could not start the ${kind}. Close other apps using it and try again.`);
+      }
     }
 
     async playSpeakerTone() {
@@ -233,8 +374,8 @@
       const status = this.shadowRoot.getElementById("audio-status");
       let stream;
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone API unavailable");
-        stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        stream = await this.requestMedia("microphone");
+        if (status) status.textContent = "Speak now. Measuring microphone input for a moment…";
         const Ctx = window.AudioContext || window.webkitAudioContext;
         const ctx = new Ctx();
         const source = ctx.createMediaStreamSource(stream), analyser = ctx.createAnalyser();
@@ -245,10 +386,10 @@
         const rms = Math.sqrt(data.reduce((sum,v)=>sum+(v-128)**2,0)/data.length);
         this.state.tests.microphone = {status:"observed",observations:[`Microphone input variation recorded (RMS ${rms.toFixed(1)}). This does not certify microphone quality.`]};
         await ctx.close();
-        if (status) status.textContent = "Microphone input recorded. Speak during the test for a more useful sample.";
-      } catch {
-        this.state.tests.microphone = {status:"unsupported",observations:["Microphone permission denied or API unavailable."]};
-        if (status) status.textContent = "Microphone test unavailable or permission denied.";
+        if (status) status.textContent = "Microphone input sample collected.";
+      } catch(error) {
+        this.state.tests.microphone = {status:"unsupported",observations:[error.message]};
+        if (status) status.textContent = error.message;
       } finally {
         stream?.getTracks().forEach(track => track.stop());
       }
@@ -289,13 +430,12 @@
       const status = this.shadowRoot.getElementById("cam-status");
       let stream;
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera API unavailable");
-        stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}});
+        stream = await this.requestMedia("camera");
         this.state.tests.camera = {status:"observed",observations:["A rear-facing camera stream was opened. Image quality, focus and all camera modules were not tested."]};
         if(status) status.textContent = "Camera stream opened successfully.";
-      } catch {
-        this.state.tests.camera = {status:"unsupported",observations:["Camera access unavailable or permission denied."]};
-        if(status) status.textContent = "Camera access unavailable or permission denied.";
+      } catch(error) {
+        this.state.tests.camera = {status:"unsupported",observations:[error.message]};
+        if(status) status.textContent = error.message;
       } finally {
         stream?.getTracks().forEach(track => track.stop());
       }
@@ -326,19 +466,34 @@
       return compressed;
     }
 
+    renderPhotoReview(photos) {
+      if (!photos?.length) return "<p>No photos were analysed for this report.</p>";
+      const status = {
+        device_visible: "Device visible · exterior observations only",
+        unrelated: "Unrelated · excluded from assessment",
+        unclear: "Unclear · excluded from assessment",
+      };
+      return `<ol class="photo-review">${photos.map(photo =>
+        `<li><strong>Photo ${escapeHTML(photo.index)} — ${escapeHTML(status[photo.relevance])}</strong><p>${escapeHTML(photo.observation)}</p></li>`
+      ).join("")}</ol>`;
+    }
+
     async handleImageUpload(fileList) {
       const files = Array.from(fileList || []);
       const remaining = MAX_IMAGES - this.state.imagesBase64.length;
       if (files.length > remaining) {
         alert(`You can upload ${remaining} more image(s). Maximum is ${MAX_IMAGES}.`);
       }
+      const buttons = Array.from(this.shadowRoot.querySelectorAll("#photo-upload, #next-symptoms, #clear-photos, #test-cam"));
+      buttons.forEach(button => { button.disabled = true; });
       try {
         for (const file of files.slice(0,Math.max(0,remaining))) {
           this.state.imagesBase64.push(await this.compressImage(file));
         }
-        this.render();
       } catch(e) {
         alert(e.message);
+      } finally {
+        if (this.isConnected && this.state.step === "camera_photos") this.render();
       }
     }
 
@@ -397,22 +552,29 @@
         this.state.scanMode = "second_device"; this.goToStep("camera_photos");
       });
       q("skip-touch")?.addEventListener("click",() => {
-        this.state.tests.touch = {status:"not_tested",observations:["User skipped the touchscreen test."]};
+        this.recordTouchCoverage();
         this.goToStep("audio");
       });
       q("play-tone")?.addEventListener("click",() => this.playSpeakerTone());
       q("speaker-ok")?.addEventListener("click",() => {
-        this.state.tests.speaker = {status:"customer_confirmed",observations:["Customer reported hearing the test tone clearly."]};
+        this.recordSpeaker(true);
       });
       q("speaker-bad")?.addEventListener("click",() => {
-        this.state.tests.speaker = {status:"customer_reported_issue",observations:["Customer reported no or distorted test tone."]};
+        this.recordSpeaker(false);
       });
       q("mic-test")?.addEventListener("click",() => this.runMicrophoneTest());
       q("skip-audio")?.addEventListener("click",() => this.goToStep("motion"));
       q("run-motion")?.addEventListener("click",() => this.runMotionTest());
-      q("skip-motion")?.addEventListener("click",() => this.goToStep("camera_photos"));
+      q("skip-motion")?.addEventListener("click",() => this.goToStep("power"));
+      q("power-before")?.addEventListener("click",() => this.capturePower("before"));
+      q("power-after")?.addEventListener("click",() => this.capturePower("after"));
+      q("power-done")?.addEventListener("click",() => this.finishPowerCheck());
       q("test-cam")?.addEventListener("click",() => this.checkCamera());
       q("photo-upload")?.addEventListener("change",e => this.handleImageUpload(e.target.files));
+      q("clear-photos")?.addEventListener("click",() => {
+        this.state.imagesBase64 = [];
+        this.render();
+      });
       q("next-symptoms")?.addEventListener("click",() => this.goToStep("symptoms"));
       this.shadowRoot.querySelectorAll("[data-sym]").forEach(btn => btn.addEventListener("click",() => {
         const sym = btn.getAttribute("data-sym");
@@ -426,6 +588,7 @@
         this.state.result = null;
         this.state.error = "";
         this.state.symptoms = [];
+        this.state.power = {};
         this.state.imagesBase64 = [];
         for (const name of Object.keys(this.state.tests)) this.state.tests[name] = {status:"not_tested",observations:[]};
         this.goToStep("intro");
