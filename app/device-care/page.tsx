@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
 import { createElement } from "react";
-import { hasHostedPreviewPassword } from "@/lib/fixsnap-preview";
+import { isFixSnapAvailable } from "@/lib/fixsnap-availability";
 
 export const metadata: Metadata = { title: "Device diagnostic", description: "Use FixSnap AI to understand a device problem before comparing local repair options." };
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ const steps = [
 ];
 
 export default function DeviceCarePage() {
-  const localPreview = process.env.NODE_ENV === "development" || hasHostedPreviewPassword();
+  const diagnosticsAvailable = isFixSnapAvailable();
   return <>
     <section className="bg-ink py-10 text-white sm:py-16">
       <div className="container-page grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
@@ -42,11 +42,11 @@ export default function DeviceCarePage() {
         </li>)}
       </ol>
       <div className="mt-8 rounded-2xl bg-mint p-5 text-slate-800">
-        <p>{localPreview ? "Try the guided checks below. You can view a clearly labelled sample report or generate a live report with a configured Gemini key." : "Guided checks are currently available in development and protected previews."}</p>
+        <p>{diagnosticsAvailable ? "Try the guided checks below and choose a live or sample report." : "Guided checks are currently unavailable on this deployment."}</p>
         <Link href="/repairs" className="mt-2 inline-block font-bold underline">Get local repair quotes</Link>
       </div>
     </section>
-    {localPreview && <section className="bg-cloud py-12">
+    {diagnosticsAvailable && <section className="bg-cloud py-12">
       <div className="container-page">
         {createElement("fixsnap-diagnostic", { "aria-label": "FixSnap guided diagnostic" })}
         <Script src="/fixsnap/fixsnap-widget.js" strategy="afterInteractive"/>

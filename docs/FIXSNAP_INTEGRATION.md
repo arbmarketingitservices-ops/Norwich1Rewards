@@ -8,9 +8,9 @@ At the symptoms step, select **View sample report** for a labelled example with 
 
 ### Hosted Netlify preview
 
-Enable project visitor protection in Netlify first. For a separate staging project, protect production and previews since its main URL is a production deploy in Netlify terminology. For a pull-request preview on the live project, protect previews only.
+For open device testing, set `FIXSNAP_PUBLIC_TESTING=true` and provide `GEMINI_API_KEY` as a server-only secret in the staging project's Functions environment. Apply the values to the deploy context that serves the staging URL and redeploy. Leave the flag unset on the live project.
 
-Set `FIXSNAP_PREVIEW_PASSWORD` to a random password of at least 24 characters in that deploy context, with both runtime and build access so Next.js middleware and server routes can read it. Set `GEMINI_API_KEY` as a Functions-only secret for the same context. Redeploy and sign in to the app prompt as `fixsnap` using the preview password. Verify anonymous Device Care and diagnostic requests are blocked before testing a real report. Keep the preview password out of the public launch environment.
+The Netlify edge rule limits diagnostic requests per IP and domain. Check the deploy log for rule validation, then open `/device-care` on a phone and request a report. Anyone with the staging URL can use diagnostics while the flag is enabled.
 
 Inspect the archive's license, framework, API routes, persistence model, image handling, provider calls, secrets, tests, and migrations. Map every report to exactly one authenticated OneARBTech customer and optionally one repair request.
 

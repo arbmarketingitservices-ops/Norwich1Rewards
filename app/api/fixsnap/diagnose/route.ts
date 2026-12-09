@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { hasPreviewAccess } from "@/lib/fixsnap-preview";
+import { isFixSnapAvailable } from "@/lib/fixsnap-availability";
 
 export const runtime = "nodejs";
 
@@ -67,10 +67,7 @@ function error(message: string, status: number) {
 }
 
 export async function POST(request: NextRequest) {
-  // Hosted reports require preview credentials before any provider call.
-  if (process.env.NODE_ENV !== "development" && !await hasPreviewAccess(request)) {
-    return error("Sign in to the protected FixSnap preview to run a report.", 403);
-  }
+  if (!isFixSnapAvailable()) return error("Guided FixSnap reports are not enabled on this deployment.", 503);
   if (request.headers.get("sec-fetch-site") && request.headers.get("sec-fetch-site") !== "same-origin") return error("Open Device Care to start a check.", 403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return error("Expected a JSON report request.", 415);
 
