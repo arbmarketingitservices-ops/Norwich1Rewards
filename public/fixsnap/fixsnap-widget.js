@@ -33,6 +33,7 @@
         power: {},
         symptoms: [],
         issueDescription: "",
+        intakeIndex: 0,
         remainingChecks: [],
         imagesBase64: [],
         result: null,
@@ -102,7 +103,8 @@
           <button class="btn secondary" id="skip-touch">Finish touch check</button>`;
       } else if (s.step === "audio") {
         body = `<h2>Speaker and microphone check</h2>
-          <p>Play a short tone, listen to the speaker, then record a brief microphone sample. The microphone recording does not objectively measure speaker quality.</p>
+          <p>Turn up media volume and disconnect headphones or Bluetooth audio to test the phone speaker. The tone needs no permission. The microphone may ask for access the first time.</p>
+          <audio id="speaker-tone" src="/fixsnap/speaker-tone.wav" preload="auto"></audio>
           <button class="btn" id="play-tone">Play speaker test tone</button>
           <div class="choice-row">
             <button class="btn secondary" id="speaker-ok" aria-pressed="${s.tests.speaker.status === "customer_confirmed"}">I heard it clearly</button>
@@ -141,7 +143,7 @@
       } else if (s.step === "camera_photos") {
         body = `<h2>Camera access and damage photos</h2>
           <p>Camera access confirms that a camera stream can be opened. It does not verify focus, image quality or every camera module.</p>
-          <button class="btn secondary" id="test-cam" ${s.scanMode === "second_device" || !s.symptoms.includes("Camera blurry / won't focus") ? "hidden" : ""}>Check rear camera access</button>
+          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Check camera access</button>' : '<p>Camera access is skipped because you are using a different device.</p>'}
           <p id="cam-status" aria-live="polite"></p>
           <label>Upload up to ${MAX_IMAGES} photos (JPEG, PNG or WebP; max 5 MB each)
             <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" multiple>
@@ -151,15 +153,20 @@
           <button class="btn" id="review-report">Review and generate report</button>`;
       } else if (s.step === "symptoms") {
         body = `<h2>What issues are you noticing?</h2>
-          <p>Select symptoms to choose the relevant checks. Leave them blank if you only want to describe the problem or add photos.</p>
+          <p>Tell us what you noticed. FixSnap offers every check when you test the affected phone. You can skip individual checks.</p>
           <div class="chip-grid">${symptoms.map(sym => `
             <button class="chip ${s.symptoms.includes(sym) ? "active" : ""}" data-sym="${escapeHTML(sym)}" aria-pressed="${s.symptoms.includes(sym)}">${escapeHTML(sym)}</button>
           `).join("")}</div>
+          <details><summary>Get help describing the issue</summary>
+            <p id="intake-question" aria-live="polite">When did you first notice the problem?</p>
+            <label>Your answer <input type="text" id="intake-answer" maxlength="180"></label>
+            <button class="btn secondary" id="intake-add">Add answer to description</button>
+          </details>
           <label>Describe the issue in your own words (optional)
             <textarea id="issue-description" maxlength="600" rows="4" placeholder="When did it start? What makes it happen?">${escapeHTML(s.issueDescription)}</textarea>
           </label>
           <p>Leave out names, contact details, passwords and device serial numbers.</p>
-          <button class="btn" id="start-checks">Continue to relevant checks</button>`;
+          <button class="btn" id="start-checks">Continue to checks and photos</button>`;
       } else if (s.step === "review") {
         body = `<h2>Review before generating your report</h2>
           <p><strong>Device:</strong> ${escapeHTML(s.deviceModel)}</p>
@@ -284,19 +291,8 @@
     }
 
     startChecks() {
-      const symptomChecks = {
-        "Cracked glass / display lines": "touch",
-        "Touch misses taps": "touch",
-        "Battery drains very fast": "power",
-        "Charging cable feels loose": "power",
-        "Won't charge at all": "power",
-        "Overheating on charge": "power",
-        "Muffled speaker / mic": "audio",
-        "Motion or rotation issue": "motion",
-      };
-      const selected = new Set(this.state.symptoms.map(symptom => symptomChecks[symptom]));
       this.state.remainingChecks = this.state.scanMode === "on_device"
-        ? ["touch", "audio", "motion", "power"].filter(check => selected.has(check))
+        ? ["touch", "audio", "motion", "power"]
         : [];
       this.nextCheck();
     }
@@ -432,49 +428,52 @@
     }
 
     async playSpeakerTone() {
-      const status = this.shadowRoot.getElementById("audio-status");
+      const status = this.shadowRoot.getElementById("speaker-status");
+      const audio = this.shadowRoot.getElementById("speaker-tone");
       try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) throw new Error("Web Audio unavailable");
-        const ctx = new Ctx();
-        if (ctx.state === "suspended") await ctx.resume();
-        const oscillator = ctx.createOscillator(), gain = ctx.createGain();
-        oscillator.frequency.value = 880;
-        gain.gain.value = 0.12;
-        oscillator.connect(gain); gain.connect(ctx.destination);
-        oscillator.start();
-        await new Promise(resolve => setTimeout(resolve, 700));
-        oscillator.stop();
-        await ctx.close();
-        if (status) status.textContent = "Did you hear the tone? Please record your answer above.";
+        audio.currentTime = 0;
+        await audio.play();
+        status.textContent = "Did you hear the tone? Choose an answer above.";
       } catch {
         this.state.tests.speaker = {status:"unsupported",observations:["Browser could not play the test tone."]};
-        if (status) status.textContent = "Speaker test could not run in this browser.";
+        status.textContent = "The browser could not play the tone. Try again in your main browser.";
       }
     }
 
     async runMicrophoneTest() {
       const status = this.shadowRoot.getElementById("audio-status");
-      let stream;
+      const button = this.shadowRoot.getElementById("mic-test");
+      let stream, ctx;
+      button.disabled = true;
       try {
-        stream = await this.requestMedia("microphone");
-        if (status) status.textContent = "Speak now. Measuring microphone input for a moment…";
+        status.textContent = "Waiting for microphone access…";
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new Ctx();
+        if (!Ctx) throw new Error("This browser does not support measuring microphone input.");
+        ctx = new Ctx();
+        void ctx.resume().catch(() => {});
+        stream = await this.requestMedia("microphone");
+        if (!status.isConnected) return;
+        if (ctx.state !== "running") throw new Error("Microphone access opened, but audio measurement could not start.");
+        if (status) status.textContent = "Speak now. Measuring microphone input for a moment…";
         const source = ctx.createMediaStreamSource(stream), analyser = ctx.createAnalyser();
         analyser.fftSize = 512; source.connect(analyser);
         const data = new Uint8Array(analyser.fftSize);
         await new Promise(resolve => setTimeout(resolve, 1500));
+        if (!status.isConnected) return;
         analyser.getByteTimeDomainData(data);
         const rms = Math.sqrt(data.reduce((sum,v)=>sum+(v-128)**2,0)/data.length);
-        this.state.tests.microphone = {status:"observed",observations:[`Microphone input variation recorded (RMS ${rms.toFixed(1)}). This does not certify microphone quality.`]};
-        await ctx.close();
-        if (status) status.textContent = "Microphone input sample collected.";
+        this.state.tests.microphone = {status:"observed",observations:[rms > 0
+          ? `Microphone input variation recorded (RMS ${rms.toFixed(1)}). This does not certify microphone quality.`
+          : "No microphone input variation was detected in the sample. Verify by repeating the test while speaking."]};
+        status.textContent = rms > 0 ? "Microphone input sample collected." : "No input variation detected. Try again while speaking.";
       } catch(error) {
+        if (!status.isConnected) return;
         this.state.tests.microphone = {status:"unsupported",observations:[error.message]};
         if (status) status.textContent = error.message;
       } finally {
         stream?.getTracks().forEach(track => track.stop());
+        if (ctx) void ctx.close().catch(() => {});
+        button.disabled = false;
       }
     }
 
@@ -511,16 +510,23 @@
 
     async checkCamera() {
       const status = this.shadowRoot.getElementById("cam-status");
+      const button = this.shadowRoot.getElementById("test-cam");
       let stream;
+      button.disabled = true;
+      status.textContent = "Waiting for camera access…";
       try {
         stream = await this.requestMedia("camera");
-        this.state.tests.camera = {status:"observed",observations:["A rear-facing camera stream was opened. Image quality, focus and all camera modules were not tested."]};
+        if (!status.isConnected) return;
+        const facing = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+        this.state.tests.camera = {status:"observed",observations:[`A camera stream opened (${facing ?? "lens unspecified"}). Image quality and focus were not tested.`]};
         if(status) status.textContent = "Camera stream opened successfully.";
       } catch(error) {
+        if (!status.isConnected) return;
         this.state.tests.camera = {status:"unsupported",observations:[error.message]};
         if(status) status.textContent = error.message;
       } finally {
         stream?.getTracks().forEach(track => track.stop());
+        button.disabled = false;
       }
     }
 
@@ -668,6 +674,23 @@
       q("issue-description")?.addEventListener("input", event => {
         this.state.issueDescription = event.target.value;
       });
+      const intakeQuestions = ["When did you first notice the problem?", "What are you doing when it happens?", "What have you already tried?"];
+      const showIntakeQuestion = () => {
+        const question = intakeQuestions[this.state.intakeIndex || 0];
+        q("intake-question").textContent = question || "Thanks. You can review and edit your answers below.";
+        q("intake-answer").disabled = q("intake-add").disabled = !question;
+      };
+      if (q("intake-question")) showIntakeQuestion();
+      q("intake-add")?.addEventListener("click", () => {
+        const answer = q("intake-answer").value.trim();
+        if (!answer) return;
+        const index = this.state.intakeIndex || 0;
+        this.state.issueDescription = [this.state.issueDescription, `${intakeQuestions[index]} ${answer}`].filter(Boolean).join("\n").slice(0, 600);
+        q("issue-description").value = this.state.issueDescription;
+        q("intake-answer").value = "";
+        this.state.intakeIndex = index + 1;
+        showIntakeQuestion();
+      });
       q("start-checks")?.addEventListener("click",() => this.startChecks());
       q("share-summary")?.addEventListener("click",() => {
         try {
@@ -697,6 +720,7 @@
         this.state.result = null;
         this.state.error = "";
         this.state.symptoms = [];
+        this.state.intakeIndex = 0;
         this.state.issueDescription = "";
         this.state.remainingChecks = [];
         this.state.power = {};

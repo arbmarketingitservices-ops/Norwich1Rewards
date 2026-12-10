@@ -5,7 +5,7 @@ export function MarketplaceUnavailable({ feature }: { feature: "membership" | "r
   const membership = feature === "membership";
   return <>
     <PageHero
-      eyebrow={membership ? "OneARBTech Membership" : "Repair quotes"}
+      eyebrow={membership ? "OneARB Tech Membership" : "Repair quotes"}
       title={membership ? "Membership is coming soon" : "Online repair quotes are coming soon"}
       description={membership
         ? "Membership sign-ups aren’t open yet. You can still run a device check or browse the local repair directory."

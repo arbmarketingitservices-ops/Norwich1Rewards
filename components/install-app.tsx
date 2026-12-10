@@ -51,7 +51,7 @@ export function InstallApp() {
       } finally {
         setPrompt(null);
       }
-    }}>Install OneARBTech</button>
+    }}>Install OneARB Tech</button>
     {showHelp && <p className="mt-2 text-sm text-slate-700" role="status">In Safari, open Share and choose Add to Home Screen. In Chrome, open the browser menu and choose Install app or Add to Home screen if available.</p>}
   </div>;
 }
