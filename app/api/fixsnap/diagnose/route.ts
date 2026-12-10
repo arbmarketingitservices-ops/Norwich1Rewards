@@ -19,6 +19,7 @@ const inputSchema = z.object({
     charging: observation.optional(), battery: observation.optional(),
   }),
   symptoms: z.array(z.string().trim().min(1).max(160)).max(20),
+  issueDescription: z.string().trim().max(600).default(""),
   imagesBase64: z.array(z.string().max(1_300_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/)).max(3),
 });
 const diagnosisSchema = z.object({

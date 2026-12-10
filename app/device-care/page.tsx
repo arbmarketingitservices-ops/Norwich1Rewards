@@ -5,8 +5,9 @@ import Script from "next/script";
 import { createElement } from "react";
 import { InstallApp } from "@/components/install-app";
 import { isFixSnapAvailable } from "@/lib/fixsnap-availability";
+import { hasLocalMarketplaceAccounts } from "@/lib/marketplace-availability";
 
-export const metadata: Metadata = { title: "Device diagnostic", description: "Use FixSnap AI to understand a device problem before comparing local repair options." };
+export const metadata: Metadata = { title: "FixSnap phone diagnostics", description: "Run guided phone checks and share a reviewed FixSnap report with a local repair shop.", alternates: { canonical: "/device-care" } };
 export const dynamic = "force-dynamic";
 const steps = [
   { title: "Choose which phone to use", description: "Open FixSnap in the browser on the phone with the problem. If its screen or browser is unusable, open FixSnap on another phone and enter the model of the affected phone." },
@@ -26,7 +27,7 @@ export default function DeviceCarePage() {
             <span>FixSnap <span className="text-emerald-300">AI</span><span className="block text-xs font-bold uppercase tracking-widest text-slate-300">Diagnostics</span></span>
           </div>
           <h1 className="mt-5 text-5xl font-black leading-[1.04] tracking-tight sm:text-6xl">What’s wrong with your phone?</h1>
-          <p className="mt-5 max-w-lg text-lg leading-8 text-slate-200">Start with the symptoms. FixSnap helps you work out what to check and when to ask a repair shop for help.</p>
+          <p className="mt-5 max-w-lg text-lg leading-8 text-slate-200">Customer mode helps you choose relevant checks, understand the results and share a summary with a repair shop.</p>
           <a href="#how-fixsnap-works" className="button-primary mt-6">See how to run a check</a>
         </div>
         <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-teal-950">
@@ -44,13 +45,16 @@ export default function DeviceCarePage() {
       </ol>
       <div className="mt-8 rounded-2xl bg-mint p-5 text-slate-800">
         <p>{diagnosticsAvailable ? "Try the guided checks below and choose a live or sample report." : "Guided checks are currently unavailable on this deployment."}</p>
-        <Link href="/repairs" className="mt-2 inline-block font-bold underline">Get local repair quotes</Link>
+        <Link href={hasLocalMarketplaceAccounts() ? "/repairs" : "/cities/norwich"} className="mt-2 inline-block font-bold underline">{hasLocalMarketplaceAccounts() ? "Get local repair quotes" : "Find a local repair shop"}</Link>
         <InstallApp />
       </div>
     </section>
     {diagnosticsAvailable && <section className="bg-cloud py-12">
       <div className="container-page">
-        {createElement("fixsnap-diagnostic", { "aria-label": "FixSnap guided diagnostic" })}
+        {createElement("fixsnap-diagnostic", {
+          "aria-label": "FixSnap guided diagnostic",
+          "data-local-enquiry": hasLocalMarketplaceAccounts() ? "true" : "false",
+        })}
         <Script src="/fixsnap/fixsnap-widget.js" strategy="afterInteractive"/>
       </div>
     </section>}
