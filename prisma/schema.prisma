@@ -202,6 +202,7 @@ model Merchant {
   locations        ShopLocation[]
   quotes           RepairQuote[]
   acceptedRequests RepairRequest[]        @relation("AcceptedMerchant")
+  targetedRequests RepairRequest[]        @relation("TargetedMerchant")
   description      String?
   phone            String?
   email            String?
@@ -409,6 +410,10 @@ model RepairRequest {
   deviceId           String
   repairCategoryId   String
   description        String
+  reportedDeviceModel String?
+  diagnosticSummary  String?
+  diagnosticReportId String?
+  targetMerchantId   String?
   preferredArea      String?
   preferredTiming    String?
   status             RepairRequestStatus  @default(OPEN)
@@ -419,6 +424,7 @@ model RepairRequest {
   device             Device               @relation(fields: [deviceId], references: [id])
   repairCategory     RepairCategory       @relation(fields: [repairCategoryId], references: [id])
   acceptedMerchant   Merchant?            @relation("AcceptedMerchant", fields: [acceptedMerchantId], references: [id])
+  targetMerchant     Merchant?            @relation("TargetedMerchant", fields: [targetMerchantId], references: [id], onDelete: Restrict)
   images             RepairRequestImage[]
   quotes             RepairQuote[]        @relation("RequestQuotes")
   acceptedQuote      RepairQuote?         @relation("AcceptedQuote", fields: [acceptedQuoteId], references: [id])
@@ -445,6 +451,7 @@ model RepairReview {
   merchantId String
   rating     Int
   comment    String?
+  isPublic   Boolean       @default(false)
   request    RepairRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   merchant   Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
   createdAt  DateTime      @default(now())
@@ -468,6 +475,8 @@ model RepairQuote {
   turnaroundHours Int
   warrantyMonths  Int
   notes           String?
+  collection    Boolean           @default(false)
+  collectionFeePence Int          @default(0)
   status          RepairQuoteStatus @default(SUBMITTED)
   request         RepairRequest     @relation("RequestQuotes", fields: [requestId], references: [id], onDelete: Cascade)
   acceptedFor     RepairRequest?    @relation("AcceptedQuote")
@@ -475,7 +484,7 @@ model RepairQuote {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
-  @@unique([requestId, merchantId])
+  @@unique([requestId, merchantId, partQuality])
 }
 
 model Notification {

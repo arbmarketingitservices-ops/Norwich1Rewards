@@ -33,7 +33,6 @@
         power: {},
         symptoms: [],
         issueDescription: "",
-        intakeIndex: 0,
         remainingChecks: [],
         imagesBase64: [],
         result: null,
@@ -96,11 +95,11 @@
           <button class="btn" id="start-on-device">Test this phone</button>
           <button class="btn secondary" id="start-second-device">Use another device (photos and symptoms)</button>`;
       } else if (s.step === "touch") {
-        body = `<div><h2>Touchscreen coverage test</h2>
-          <p>Drag across the grid to cover the usable browser screen. Browser controls and system gestures are outside the test area.</p>
-          <p><strong id="touch-pct">0%</strong> coverage</p></div>
-          <canvas id="touch-canvas" aria-label="Touchscreen test grid"></canvas>
-          <button class="btn secondary" id="skip-touch">Finish touch check</button>`;
+        body = `<canvas id="touch-canvas" aria-label="Trace the screen border and both diagonals"></canvas>
+          <div class="touch-instructions"><h2>Trace the border & X</h2>
+          <p>Swipe along all edges, including beside the selfie camera, then both diagonals. Green means touch was recorded.</p>
+          <p><strong id="touch-pct">0%</strong> of targets</p>
+          <button class="btn secondary" id="skip-touch">Finish check</button></div>`;
       } else if (s.step === "audio") {
         body = `<h2>Speaker and microphone check</h2>
           <p>Turn up media volume and disconnect headphones or Bluetooth audio to test the phone speaker. The tone needs no permission. The microphone may ask for access the first time.</p>
@@ -112,6 +111,7 @@
           </div>
           <p id="speaker-status" role="status"></p>
           <button class="btn" id="mic-test">Test microphone</button>
+          <button class="btn secondary" id="loopback-test">Test speaker sound through microphone</button>
           <p id="audio-status" aria-live="polite"></p>
           <button class="btn secondary" id="skip-audio">Continue</button>`;
       } else if (s.step === "motion") {
@@ -142,8 +142,8 @@
           <button class="btn" id="power-done">Continue</button>`;
       } else if (s.step === "camera_photos") {
         body = `<h2>Camera access and damage photos</h2>
-          <p>Camera access confirms that a camera stream can be opened. It does not verify focus, image quality or every camera module.</p>
-          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Check camera access</button>' : '<p>Camera access is skipped because you are using a different device.</p>'}
+          <p>Open each camera the browser exposes, take a test picture and inspect it for blur or visual defects. Wide and ultra-wide lenses are only listed separately if the browser makes them available.</p>
+          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Open camera & find lenses</button><label id="camera-picker" hidden>Available cameras<select id="camera-device"></select></label><video id="camera-view" muted autoplay playsinline hidden style="width:100%;max-height:260px;object-fit:contain"></video><button class="btn secondary" id="capture-camera" hidden>Take test picture</button><canvas id="camera-picture" hidden style="width:100%;max-height:260px;object-fit:contain"></canvas><div id="camera-confirm" hidden><button class="btn secondary" id="camera-clear">Picture looks clear</button><button class="btn secondary" id="camera-issue">Picture has a problem</button></div>' : '<p>Camera access is skipped because you are using a different device.</p>'}
           <p id="cam-status" aria-live="polite"></p>
           <label>Upload up to ${MAX_IMAGES} photos (JPEG, PNG or WebP; max 5 MB each)
             <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" multiple>
@@ -157,11 +157,6 @@
           <div class="chip-grid">${symptoms.map(sym => `
             <button class="chip ${s.symptoms.includes(sym) ? "active" : ""}" data-sym="${escapeHTML(sym)}" aria-pressed="${s.symptoms.includes(sym)}">${escapeHTML(sym)}</button>
           `).join("")}</div>
-          <details><summary>Get help describing the issue</summary>
-            <p id="intake-question" aria-live="polite">When did you first notice the problem?</p>
-            <label>Your answer <input type="text" id="intake-answer" maxlength="180"></label>
-            <button class="btn secondary" id="intake-add">Add answer to description</button>
-          </details>
           <label>Describe the issue in your own words (optional)
             <textarea id="issue-description" maxlength="600" rows="4" placeholder="When did it start? What makes it happen?">${escapeHTML(s.issueDescription)}</textarea>
           </label>
@@ -204,11 +199,11 @@
           <p>${escapeHTML(result.technician_note)}</p>
           ${s.result.sample ? "" : `<h3 id="technician-summary-section">Technician summary</h3>
             <label>Review or edit the text before sharing
-              <textarea id="technician-summary" maxlength="1200" rows="9">${escapeHTML(this.technicianSummary())}</textarea>
+              <textarea id="technician-summary" maxlength="8000" rows="9">${escapeHTML(this.technicianSummary())}</textarea>
             </label>
             <p>${localEnquiry ? "Review the text before adding it to your demo repair enquiry." : "Download this text to share directly with a shop. Online quote requests are coming soon."}</p>
-            ${localEnquiry ? '<button class="btn" id="share-summary">Use summary in repair enquiry</button>' : ""}
-            <button class="btn ${localEnquiry ? "secondary" : ""}" id="download-summary">Download technician summary</button>
+            ${localEnquiry ? '<button class="btn" id="share-summary">Choose a repair shop and request a quote</button>' : ""}
+            <button class="btn ${localEnquiry ? "secondary" : ""}" id="download-summary">Download summary PDF</button>
             <a class="btn secondary report-link" href="/cities/norwich">Find a local repair shop</a>
             <p id="share-status" role="status"></p>`}
           <button class="btn secondary" id="restart">Start again</button>`;
@@ -225,11 +220,13 @@
           label{display:block;font-weight:600;margin:14px 0}input[type=text],input[type=file],input[type=number],select,textarea{display:block;width:100%;margin-top:7px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
           .btn{width:100%;border:0;border-radius:10px;padding:12px 15px;margin:6px 0;background:#0b2039;color:white;font:600 1rem system-ui;cursor:pointer}
           .btn:disabled{opacity:.6;cursor:wait}.secondary{background:#f1f5f9;color:#1e293b}.choice-row{display:flex;gap:8px}.choice-row .btn{flex:1}
+          [hidden]{display:none!important}
           .chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chip{padding:10px;text-align:left;background:white;border:1px solid #cbd5e1;border-radius:8px}
           .chip.active{border-color:#0b2039;background:#eff6ff;color:#1d4ed8}.badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;background:#dcfce7;color:#166534;padding:4px 9px;border-radius:99px;font-size:.8rem;font-weight:700}
-          .touch-screen{position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;background:#fff;padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 6px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 6px)}
-          .touch-screen h2,.touch-screen p{margin:0}.touch-screen p{font-size:.85rem}.touch-screen .btn{margin:0}
-          #touch-canvas{display:block;width:100%;height:100%;min-height:0;border:1px solid #cbd5e1;border-radius:5px;touch-action:none}.report-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px}
+          .touch-screen{position:fixed;inset:0;z-index:1000;background:#fff;overscroll-behavior:none}
+          .touch-instructions{position:absolute;top:40%;left:9%;width:31%;font-size:.72rem;color:#152535;pointer-events:none}
+          .touch-instructions h2,.touch-instructions p{margin:0 0 5px}.touch-instructions h2{font-size:.8rem}.touch-instructions .btn{pointer-events:auto;width:auto;padding:7px;font-size:.72rem;margin:0}
+          #touch-canvas{display:block;width:100%;height:100%;touch-action:none}.report-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px}
           .choice-row [aria-pressed="true"]{background:#d1fae5;color:#064e3b;box-shadow:inset 0 0 0 2px #059669}
           .report-link{display:block;text-align:center;text-decoration:none}
           #technician-summary-section{scroll-margin-top:90px}
@@ -242,7 +239,21 @@
       const canvas = this.shadowRoot.getElementById("touch-canvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      const cols = 6, rows = 10;
+      const cols = 16, rows = 32;
+      const targets = new Set();
+      const regions = { top: new Set(), border: new Set(), diagonals: new Set() };
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const key = `${r}-${c}`;
+          if (r === 0) regions.top.add(key);
+          else if (r === rows - 1 || c === 0 || c === cols - 1) regions.border.add(key);
+          else if (c === Math.round(r * (cols - 1) / (rows - 1)) || c === cols - 1 - Math.round(r * (cols - 1) / (rows - 1))) regions.diagonals.add(key);
+          else continue;
+          targets.add(key);
+        }
+      }
+      this._touchTargets = targets;
+      this._touchRegions = regions;
       const previousOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
       this._cleanup.push(() => { document.body.style.overflow = previousOverflow; });
@@ -257,27 +268,26 @@
         const cw = rect.width / cols, ch = rect.height / rows;
         ctx.clearRect(0, 0, rect.width, rect.height);
         for (let r=0;r<rows;r++) for(let c=0;c<cols;c++) {
-          ctx.fillStyle = this._touchCells.has(`${r}-${c}`) ? "#10b981" : "#e2e8f0";
-          ctx.fillRect(c*cw+2,r*ch+2,cw-4,ch-4);
+          const key = `${r}-${c}`;
+          if (!targets.has(key)) continue;
+          ctx.fillStyle = this._touchCells.has(key) ? "#10b981" : "#e2e8f0";
+          ctx.fillRect(c*cw+0.5,r*ch+0.5,cw-1,ch-1);
         }
       };
       const mark = (event) => {
         event.preventDefault();
         const rect = canvas.getBoundingClientRect();
-        const x = event.clientX - rect.left, y = event.clientY - rect.top;
-        if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return;
-        const c = Math.min(cols-1, Math.floor(x/rect.width*cols));
-        const r = Math.min(rows-1, Math.floor(y/rect.height*rows));
-        this._touchCells.add(`${r}-${c}`);
+        const samples = event.getCoalescedEvents?.() || [];
+        for (const sample of [...samples, event]) {
+          const x = sample.clientX - rect.left, y = sample.clientY - rect.top;
+          if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) continue;
+          const key = `${Math.floor(y/rect.height*rows)}-${Math.floor(x/rect.width*cols)}`;
+          if (targets.has(key)) this._touchCells.add(key);
+        }
         draw();
-        const pct = Math.round(this._touchCells.size/(cols*rows)*100);
+        const pct = Math.floor(this._touchCells.size/targets.size*100);
         const counter = this.shadowRoot.getElementById("touch-pct");
         if (counter) counter.textContent = `${pct}%`;
-        if (pct === 100 && !this._touchComplete) {
-          this._touchComplete = true;
-          this.recordTouchCoverage();
-          setTimeout(() => { if (this.isConnected && this.state.step === "touch") this.nextCheck(); }, 350);
-        }
       };
       canvas.addEventListener("pointerdown", mark);
       canvas.addEventListener("pointermove", e => { if (e.buttons) mark(e); });
@@ -295,6 +305,14 @@
         ? ["touch", "audio", "motion", "power"]
         : [];
       this.nextCheck();
+      if (this.state.step === "touch" && this.requestFullscreen && !document.fullscreenElement) {
+        this.requestFullscreen().then(() => {
+          if (this.state.step !== "touch" && document.fullscreenElement === this) void document.exitFullscreen().catch(() => {});
+        }).catch(() => {});
+        this._cleanup.push(() => {
+          if (document.fullscreenElement === this) void document.exitFullscreen().catch(() => {});
+        });
+      }
     }
 
     nextCheck() {
@@ -304,24 +322,27 @@
     technicianSummary() {
       const { diagnosis, reportId } = this.state.result;
       const observed = Object.entries(this.state.tests).flatMap(([name, result]) =>
-        result.observations.length ? [`${name} (${result.status.replaceAll("_", " ")}): ${result.observations[0]}`] : []
+        result.observations.length ? [`${name} (${result.status.replaceAll("_", " ")}): ${result.observations.join(" ")}`] : []
       );
       const photos = diagnosis.photos?.filter(photo => photo.relevance === "device_visible")
         .map(photo => `Photo ${photo.index}: ${photo.observation.slice(0, 120)}`) || [];
       return [
         `FixSnap intake · ${this.state.deviceModel} · ${reportId}`,
-        `Customer report: ${[this.state.issueDescription, this.state.symptoms.join(", ")].filter(Boolean).join(" | ").slice(0, 400) || "Not provided"}`,
+        `Customer report: ${[this.state.issueDescription, this.state.symptoms.join(", ")].filter(Boolean).join(" | ") || "Not provided"}`,
         `Next bench check (AI suggestion): ${diagnosis.recommended_next_test.slice(0, 240)}`,
+        `AI assessment: ${diagnosis.primary_fault}`,
         ...observed,
         ...photos,
-      ].join("\n").slice(0, 1200);
+      ].join("\n");
     }
 
     recordTouchCoverage() {
       const count = this._touchCells.size;
+      const total = this._touchTargets.size;
+      const regionCount = (region) => [...region].filter(key => this._touchCells.has(key)).length;
       this.state.tests.touch = {
         status: count ? "observed" : "not_tested",
-        observations: [`${count} of 60 cells registered input (${Math.round(count / 60 * 100)}%). ${60 - count} unverified. Untouched cells do not prove a fault.`],
+        observations: [`${count} of ${total} border/X targets registered input (${Math.floor(count / total * 100)}%). Top edge: ${regionCount(this._touchRegions.top)}/${this._touchRegions.top.size}; remaining edges: ${regionCount(this._touchRegions.border)}/${this._touchRegions.border.size}; diagonals: ${regionCount(this._touchRegions.diagonals)}/${this._touchRegions.diagonals.size}. ${total-count} unverified. Browser/system controls and physical cutouts are outside coverage; untouched targets do not prove a fault.`],
       };
     }
 
@@ -413,13 +434,13 @@
       this.shadowRoot.getElementById("speaker-status").textContent = message;
     }
 
-    async requestMedia(kind) {
+    async requestMedia(kind, constraints) {
       if (!window.isSecureContext) throw new Error("Open Device Care over HTTPS to use this check.");
       const policy = document.permissionsPolicy || document.featurePolicy;
       if (policy?.allowsFeature(kind) === false) throw new Error(`This page's permissions policy blocks the ${kind}. Open Device Care directly in your browser.`);
       if (!navigator.mediaDevices?.getUserMedia) throw new Error(`This browser does not expose ${kind} access. Try Safari or Chrome.`);
       try {
-        return await navigator.mediaDevices.getUserMedia(kind === "camera" ? {video:{facingMode:{ideal:"environment"}}} : {audio:true});
+        return await navigator.mediaDevices.getUserMedia(constraints || (kind === "camera" ? {video:{facingMode:{ideal:"environment"}}} : {audio:true}));
       } catch (error) {
         if (error.name === "NotAllowedError") throw new Error(`Allow the ${kind} in this site's browser settings, then try again.`);
         if (error.name === "NotFoundError") throw new Error(`No ${kind} was found by this browser.`);
@@ -440,22 +461,47 @@
       }
     }
 
-    async runMicrophoneTest() {
+    async runMicrophoneTest(loopback = false) {
       const status = this.shadowRoot.getElementById("audio-status");
       const button = this.shadowRoot.getElementById("mic-test");
+      const loopbackButton = this.shadowRoot.getElementById("loopback-test");
       let stream, ctx;
       button.disabled = true;
+      loopbackButton.disabled = true;
       try {
         status.textContent = "Waiting for microphone access…";
         const Ctx = window.AudioContext || window.webkitAudioContext;
         if (!Ctx) throw new Error("This browser does not support measuring microphone input.");
         ctx = new Ctx();
         void ctx.resume().catch(() => {});
-        stream = await this.requestMedia("microphone");
+        stream = await this.requestMedia("microphone", loopback ? { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } } : undefined);
         if (!status.isConnected) return;
         if (ctx.state !== "running") throw new Error("Microphone access opened, but audio measurement could not start.");
-        if (status) status.textContent = "Speak now. Measuring microphone input for a moment…";
         const source = ctx.createMediaStreamSource(stream), analyser = ctx.createAnalyser();
+        if (loopback) {
+          status.textContent = "Keep the room quiet. Listening for the 880 Hz test tone.";
+          analyser.fftSize = 2048;
+          const values = new Uint8Array(analyser.frequencyBinCount);
+          const bin = Math.round(880 * analyser.fftSize / ctx.sampleRate);
+          source.connect(analyser);
+          const measure = () => { analyser.getByteFrequencyData(values); return Math.max(...values.slice(Math.max(0, bin-1), bin+2)); };
+          const baseline = measure();
+          const tone = ctx.createOscillator(), gain = ctx.createGain();
+          tone.frequency.value = 880; gain.gain.value = 0.12;
+          tone.connect(gain); gain.connect(ctx.destination);
+          tone.start(); tone.stop(ctx.currentTime + 1.1);
+          let peak = 0;
+          for (let i = 0; i < 5; i++) { await new Promise(resolve => setTimeout(resolve, 150)); peak = Math.max(peak, measure()); }
+          if (!status.isConnected) return;
+          const detected = peak > baseline + 18;
+          const observation = `Acoustic loopback tone ${detected ? "detected above baseline" : "not clearly detected"} (relative frequency level ${baseline} → ${peak}). Audio routing, browser processing and room noise can affect results.`;
+          this.state.tests.microphone = {status:"observed",observations:[...this.state.tests.microphone.observations, observation].slice(-3)};
+          this.state.tests.speaker.observations = [...this.state.tests.speaker.observations, observation].slice(-3);
+          if (this.state.tests.speaker.status === "not_tested" || this.state.tests.speaker.status === "unsupported") this.state.tests.speaker.status = "observed";
+          status.textContent = observation;
+          return;
+        }
+        if (status) status.textContent = "Speak now. Measuring microphone input for a moment…";
         analyser.fftSize = 512; source.connect(analyser);
         const data = new Uint8Array(analyser.fftSize);
         await new Promise(resolve => setTimeout(resolve, 1500));
@@ -468,12 +514,13 @@
         status.textContent = rms > 0 ? "Microphone input sample collected." : "No input variation detected. Try again while speaking.";
       } catch(error) {
         if (!status.isConnected) return;
-        this.state.tests.microphone = {status:"unsupported",observations:[error.message]};
+        if (this.state.tests.microphone.status !== "observed") this.state.tests.microphone = {status:"unsupported",observations:[error.message]};
         if (status) status.textContent = error.message;
       } finally {
         stream?.getTracks().forEach(track => track.stop());
         if (ctx) void ctx.close().catch(() => {});
         button.disabled = false;
+        loopbackButton.disabled = false;
       }
     }
 
@@ -508,26 +555,70 @@
       }
     }
 
-    async checkCamera() {
+    async checkCamera(deviceId) {
       const status = this.shadowRoot.getElementById("cam-status");
       const button = this.shadowRoot.getElementById("test-cam");
       let stream;
+      this._cameraStream?.getTracks().forEach(track => track.stop());
+      this._cameraStream = null;
+      const view = this.shadowRoot.getElementById("camera-view");
+      const capture = this.shadowRoot.getElementById("capture-camera");
+      const picker = this.shadowRoot.getElementById("camera-picker");
+      const select = this.shadowRoot.getElementById("camera-device");
+      view.hidden = capture.hidden = true;
+      this.shadowRoot.getElementById("camera-confirm").hidden = true;
+      this.shadowRoot.getElementById("camera-picture").hidden = true;
       button.disabled = true;
+      select.disabled = true;
       status.textContent = "Waiting for camera access…";
       try {
-        stream = await this.requestMedia("camera");
+        stream = await this.requestMedia("camera", deviceId ? {video:{deviceId:{exact:deviceId}}} : undefined);
         if (!status.isConnected) return;
-        const facing = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
-        this.state.tests.camera = {status:"observed",observations:[`A camera stream opened (${facing ?? "lens unspecified"}). Image quality and focus were not tested.`]};
-        if(status) status.textContent = "Camera stream opened successfully.";
+        const track = stream.getVideoTracks()[0], settings = track.getSettings();
+        const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === "videoinput");
+        if (!status.isConnected) return;
+        select.replaceChildren(...cameras.map((device,index) => new Option(device.label || `Camera ${index+1}`, device.deviceId)));
+        select.value = settings.deviceId || deviceId || "";
+        picker.hidden = cameras.length < 2;
+        this._cameraLabel = (track.label || settings.facingMode || "Camera (lens unspecified)").slice(0, 160);
+        this._cameraStream = stream;
+        view.srcObject = stream;
+        view.hidden = false;
+        await view.play();
+        if (!status.isConnected) return;
+        capture.hidden = false;
+        this.state.tests.camera = {status:this.state.tests.camera.status === "customer_reported_issue" ? "customer_reported_issue" : "observed",observations:[...this.state.tests.camera.observations,`${this._cameraLabel}: stream opened.`].slice(-8)};
+        status.textContent = `${cameras.length} camera source(s) available. Select a lens if listed and take a picture.`;
+        this._cleanup.push(() => { stream?.getTracks().forEach(track => track.stop()); });
       } catch(error) {
         if (!status.isConnected) return;
-        this.state.tests.camera = {status:"unsupported",observations:[error.message]};
+        this.state.tests.camera = {status:this.state.tests.camera.observations.length ? this.state.tests.camera.status : "unsupported",observations:[...this.state.tests.camera.observations,error.message].slice(-8)};
         if(status) status.textContent = error.message;
-      } finally {
         stream?.getTracks().forEach(track => track.stop());
+      } finally {
+        if (!status.isConnected) stream?.getTracks().forEach(track => track.stop());
         button.disabled = false;
+        select.disabled = false;
       }
+    }
+
+    captureCameraPicture() {
+      const video = this.shadowRoot.getElementById("camera-view");
+      const photo = this.shadowRoot.getElementById("camera-picture");
+      if (!video.videoWidth) return;
+      photo.width = video.videoWidth; photo.height = video.videoHeight;
+      photo.getContext("2d").drawImage(video, 0, 0);
+      photo.hidden = false;
+      this.shadowRoot.getElementById("camera-confirm").hidden = false;
+      this.shadowRoot.getElementById("cam-status").textContent = "Inspect the test picture below.";
+    }
+
+    recordCameraPicture(clear) {
+      const observation = `${this._cameraLabel}: customer reported ${clear ? "clear picture" : "a picture problem"}.`;
+      this.state.tests.camera.observations = [...this.state.tests.camera.observations, observation].slice(-8);
+      if (!clear) this.state.tests.camera.status = "customer_reported_issue";
+      this.shadowRoot.getElementById("camera-confirm").hidden = true;
+      this.shadowRoot.getElementById("cam-status").textContent = observation;
     }
 
     async compressImage(file) {
@@ -582,7 +673,7 @@
       } catch(e) {
         alert(e.message);
       } finally {
-        if (this.isConnected && this.state.step === "camera_photos") this.render();
+        if (this.isConnected && this.state.step === "camera_photos") { this.cleanup(); this.render(); }
       }
     }
 
@@ -653,6 +744,7 @@
         this.recordSpeaker(false);
       });
       q("mic-test")?.addEventListener("click",() => this.runMicrophoneTest());
+      q("loopback-test")?.addEventListener("click",() => this.runMicrophoneTest(true));
       q("skip-audio")?.addEventListener("click",() => this.nextCheck());
       q("run-motion")?.addEventListener("click",() => this.runMotionTest());
       q("skip-motion")?.addEventListener("click",() => this.nextCheck());
@@ -660,9 +752,14 @@
       q("power-after")?.addEventListener("click",() => this.capturePower("after"));
       q("power-done")?.addEventListener("click",() => this.finishPowerCheck());
       q("test-cam")?.addEventListener("click",() => this.checkCamera());
+      q("camera-device")?.addEventListener("change", event => this.checkCamera(event.target.value));
+      q("capture-camera")?.addEventListener("click", () => this.captureCameraPicture());
+      q("camera-clear")?.addEventListener("click", () => this.recordCameraPicture(true));
+      q("camera-issue")?.addEventListener("click", () => this.recordCameraPicture(false));
       q("photo-upload")?.addEventListener("change",e => this.handleImageUpload(e.target.files));
       q("clear-photos")?.addEventListener("click",() => {
         this.state.imagesBase64 = [];
+        this.cleanup();
         this.render();
       });
       q("review-report")?.addEventListener("click",() => this.goToStep("review"));
@@ -674,39 +771,34 @@
       q("issue-description")?.addEventListener("input", event => {
         this.state.issueDescription = event.target.value;
       });
-      const intakeQuestions = ["When did you first notice the problem?", "What are you doing when it happens?", "What have you already tried?"];
-      const showIntakeQuestion = () => {
-        const question = intakeQuestions[this.state.intakeIndex || 0];
-        q("intake-question").textContent = question || "Thanks. You can review and edit your answers below.";
-        q("intake-answer").disabled = q("intake-add").disabled = !question;
-      };
-      if (q("intake-question")) showIntakeQuestion();
-      q("intake-add")?.addEventListener("click", () => {
-        const answer = q("intake-answer").value.trim();
-        if (!answer) return;
-        const index = this.state.intakeIndex || 0;
-        this.state.issueDescription = [this.state.issueDescription, `${intakeQuestions[index]} ${answer}`].filter(Boolean).join("\n").slice(0, 600);
-        q("issue-description").value = this.state.issueDescription;
-        q("intake-answer").value = "";
-        this.state.intakeIndex = index + 1;
-        showIntakeQuestion();
-      });
       q("start-checks")?.addEventListener("click",() => this.startChecks());
       q("share-summary")?.addEventListener("click",() => {
         try {
-          sessionStorage.setItem("fixsnap-repair-summary", q("technician-summary").value.trim());
+          sessionStorage.setItem("fixsnap-repair-draft", JSON.stringify({
+            model: this.state.deviceModel,
+            categorySlug: this.state.result.diagnosis.repair_category_slug,
+            description: [this.state.issueDescription, this.state.symptoms.join(", ")].filter(Boolean).join(" | "),
+            reportId: this.state.result.reportId,
+            summary: q("technician-summary").value.trim(),
+          }));
           window.location.assign("/repairs?from=fixsnap");
         } catch {
           q("share-status").textContent = "This browser blocked the handoff. Download the summary to share it.";
         }
       });
-      q("download-summary")?.addEventListener("click",() => {
-        const url = URL.createObjectURL(new Blob([q("technician-summary").value], {type:"text/plain;charset=utf-8"}));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "fixsnap-technician-summary.txt";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      q("download-summary")?.addEventListener("click", event => {
+        const button = event.currentTarget;
+        const status = q("share-status");
+        const complete = error => {
+          button.disabled = false;
+          status.textContent = error ? "PDF download failed. Please try again." : "PDF download started.";
+        };
+        button.disabled = true;
+        status.textContent = "Preparing PDF…";
+        const unhandled = this.dispatchEvent(new CustomEvent("fixsnap-download-pdf", {
+          bubbles: true, cancelable: true, detail: { summary: q("technician-summary").value, complete },
+        }));
+        if (unhandled) complete(true);
       });
       this.shadowRoot.querySelectorAll("[data-sym]").forEach(btn => btn.addEventListener("click",() => {
         const sym = btn.getAttribute("data-sym");
@@ -720,7 +812,6 @@
         this.state.result = null;
         this.state.error = "";
         this.state.symptoms = [];
-        this.state.intakeIndex = 0;
         this.state.issueDescription = "";
         this.state.remainingChecks = [];
         this.state.power = {};

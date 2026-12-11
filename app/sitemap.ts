@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { repairCities } from "@/lib/repair-cities";
-import { brand } from "@/lib/brand";
+import { publicPages, siteOrigin } from "@/lib/public-seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["/", "/device-care", "/for-shops", ...repairCities.map(city => `/cities/${city.slug}`)]
-    .map(path => ({ url: new URL(path, `https://${brand.domain}`).href }));
+  const paths = Object.entries(publicPages).filter(([, page]) => !("index" in page) || page.index).map(([path]) => path);
+  return [...paths, ...repairCities.map(city => `/cities/${city.slug}`)]
+    .map(path => ({ url: new URL(path, siteOrigin).href }));
 }

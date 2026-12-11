@@ -2,10 +2,11 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { DEV_USER_COOKIE, actorMerchantId, actorMerchantMembership, canManageMerchant, canManageTeam, getCurrentActor } from "@/lib/auth";
+import { DEV_USER_COOKIE, actorMerchantId, actorMerchantMembership, canManageMerchant, canManageTeam, canWorkWithLeads, getCurrentActor } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { acceptRepairQuote, addRepairImages, completeRepair, createRepairRequest, saveRepairQuote, saveRepairReview, sendRepairMessage } from "@/lib/services/repair-service";
-import { quoteSchema, repairRequestSchema } from "@/lib/validation";
+import { fixSnapEnquirySchema, quoteSchema, repairRequestSchema } from "@/lib/validation";
+import { DomainError } from "@/lib/domain/repair-rules";
 import { merchantApplicationSchema, merchantProfileSchema, shopLocationSchema, teamMemberSchema } from "@/lib/validation";
 import { addMerchantTeamMember, addShopLocation, reviewMerchantApplication, saveMerchantProfile, submitMerchantApplication } from "@/lib/services/merchant-service";
 import {repairMessageSchema,repairReviewSchema} from "@/lib/validation";
@@ -17,6 +18,7 @@ import{cancelReservation,createCatalogItem,reserveCatalogItem,updateCatalogItem,
 import{joinCustomerPlan,joinMerchantPlan,recordBenefitUsage,redeemLocalOffer}from"@/lib/services/membership-service";
 
 export async function switchDevUser(formData: FormData) {
+  if (process.env.NODE_ENV !== "development") throw new Error("Development account switching is unavailable.");
   const userId = String(formData.get("userId") ?? "");
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return;
@@ -34,12 +36,43 @@ export async function createRepairRequestAction(formData: FormData) {
   revalidatePath("/dashboard/customer"); redirect(`/repairs/${request.id}?created=1`);
 }
 
+export async function createFixSnapRepairRequestAction(_previous: string, formData: FormData): Promise<string> {
+  const actor = await getCurrentActor();
+  if (actor.role !== "CUSTOMER" || !actor.customer) return "Customer access is required.";
+  const parsed = fixSnapEnquirySchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return parsed.error.issues[0].message;
+  const input = parsed.data;
+  const city = await prisma.city.findUniqueOrThrow({ where: { slug: "norwich" } });
+  const category = await prisma.repairCategory.findFirst({ where: { id: input.categoryId, active: true } });
+  if (!category) return "Choose an available repair category.";
+  const devices = await prisma.device.findMany({ where: { active: true } });
+  const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const model = normalize(input.model);
+  const matching = devices.filter(device => [device.model, `${device.manufacturer} ${device.model}`].some(value => normalize(value) === model));
+  let request;
+  try {
+    request = await createRepairRequest({
+      actorId: actor.id, customerId: actor.customer.id, cityId: city.id,
+      deviceId: matching.length === 1 ? matching[0].id : undefined,
+      repairCategoryId: category.id, description: input.description || "FixSnap diagnostic report attached.",
+      reportedDeviceModel: input.model, diagnosticSummary: input.summary, diagnosticReportId: input.reportId || undefined,
+      targetMerchantId: input.merchantId,
+    });
+  } catch (error) {
+    if (error instanceof DomainError) return error.message;
+    throw error;
+  }
+  revalidatePath("/dashboard/customer");
+  revalidatePath("/dashboard/merchant");
+  redirect(`/repairs/${request.id}?created=1&fixsnap=1`);
+}
+
 export async function saveRepairQuoteAction(formData: FormData) {
   const actor = await getCurrentActor(); const merchantId = actorMerchantId(actor);
-  if (actor.role !== "MERCHANT" || !merchantId) throw new Error("Merchant access required.");
+  if (actor.role !== "MERCHANT" || !merchantId || !canWorkWithLeads(actorMerchantMembership(actor)?.teamRole)) throw new Error("Merchant access required.");
   const parsed = quoteSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) redirect(`/repairs/${formData.get("requestId")}?error=${encodeURIComponent(parsed.error.issues[0].message)}`);
-  await saveRepairQuote({ actorId: actor.id, merchantId, requestId: parsed.data.requestId, pricePence: Math.round(parsed.data.price * 100), partQuality: parsed.data.partQuality, turnaroundHours: parsed.data.turnaroundHours, warrantyMonths: parsed.data.warrantyMonths, notes: parsed.data.notes });
+  await saveRepairQuote({ actorId: actor.id, merchantId, requestId: parsed.data.requestId, pricePence: Math.round(parsed.data.price * 100), partQuality: parsed.data.partQuality, turnaroundHours: parsed.data.turnaroundHours, warrantyMonths: parsed.data.warrantyMonths, notes: parsed.data.notes, collection: parsed.data.collection === "on", collectionFeePence: Math.round(parsed.data.collectionFee * 100) });
   revalidatePath(`/repairs/${parsed.data.requestId}`); revalidatePath("/dashboard/merchant"); redirect(`/repairs/${parsed.data.requestId}?quoted=1`);
 }
 

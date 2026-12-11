@@ -1,16 +1,18 @@
-import type { Metadata } from "next";
+import { publicMetadata } from "@/lib/public-seo";
 import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
 import { createElement } from "react";
 import { ArrowRight, ClipboardCheck, ScanLine, Smartphone } from "lucide-react";
 import { InstallApp } from "@/components/install-app";
+import { FixSnapPdfDownload } from "@/components/fixsnap-pdf-download";
 import { JourneySteps } from "@/components/journey-steps";
 import { isFixSnapAvailable } from "@/lib/fixsnap-availability";
 import { hasLocalMarketplaceAccounts } from "@/lib/marketplace-availability";
 
-export const metadata: Metadata = { title: "FixSnap phone diagnostics", description: "Run guided phone checks and share a reviewed FixSnap report with a local repair shop.", alternates: { canonical: "/device-care" } };
+export const metadata = publicMetadata("/device-care");
 export const dynamic = "force-dynamic";
+export const viewport = { viewportFit: "cover" } as const;
 const steps = [
   { icon: Smartphone, title: "Describe the issue", description: "Choose your phone model and tell us what you noticed." },
   { icon: ScanLine, title: "Run guided checks", description: "Test the affected phone or use another device to add photos." },
@@ -52,6 +54,7 @@ export default function DeviceCarePage() {
           "data-local-enquiry": hasLocalMarketplaceAccounts() ? "true" : "false",
         })}
         <Script src="/fixsnap/fixsnap-widget.js" strategy="afterInteractive"/>
+        <FixSnapPdfDownload />
       </div>
     </section>}
   </>;

@@ -1,7 +1,7 @@
 export const repairCities = [{
   slug: "norwich",
   name: "Norwich",
-  description: "Find phone repair shops in Norwich by postcode district. Use FixSnap to describe the issue and compare quotes for screen, battery and charging repairs.",
+  description: "Look for phone repairs in Norwich and nearby areas. Search by postcode district and use FixSnap to prepare a summary for a repair shop.",
 }] as const;
 
 export function postcodeDistrict(value: string) {
