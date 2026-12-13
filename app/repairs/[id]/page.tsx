@@ -115,6 +115,7 @@ export default async function RepairDetail({
                 <div><dt className="text-xs font-black uppercase text-slate-500">Timing</dt><dd className="mt-1 font-bold">{request.preferredTiming || "Flexible"}</dd></div>
                 {actor.role === "ADMIN" && <div><dt className="text-xs font-black uppercase text-slate-500">Customer</dt><dd className="mt-1 font-bold">{request.customer.user.name}</dd></div>}
               </dl>
+              {(/DATA PRESERVATION REQUESTED/i.test(request.description ?? "") || /DATA PRESERVATION REQUESTED/i.test(request.diagnosticSummary ?? "")) && <aside className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><h3 className="font-black">Data preservation requested</h3><p className="mt-1 text-sm">Discuss recovery and data-loss risks before any reset, erasure, firmware installation or original motherboard replacement. Confirm owner approval separately. Recovery is not guaranteed.</p></aside>}
               {request.diagnosticSummary && <div className="mt-6 rounded-xl bg-cloud p-4">
                 <h3 className="font-black">FixSnap technician report</h3>
                 {request.diagnosticReportId && <p className="mt-1 break-all text-xs text-slate-500">{request.diagnosticReportId}</p>}

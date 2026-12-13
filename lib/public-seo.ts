@@ -4,6 +4,7 @@ import { brand } from "@/lib/brand";
 export const publicPages = {
   "/": { title: "Phone diagnostics, repairs and refurbished phones in Norwich", description: "Run a FixSnap phone check, find repair shops around Norwich, sell your phone, and explore refurbished phones and accessories from local businesses." },
   "/device-care": { title: "FixSnap phone diagnostics", description: "Check your phone’s touch, sound, camera and charging with FixSnap. Get a report you can share with a repair shop." },
+  "/device-care/guides": { title: "Phone safety, backups and data recovery guide", description: "Protect your iPhone or Android phone with backup, security and liquid damage advice. Learn what to do when a phone will not start and request FixSnap recovery guidance." },
   "/repairs": { title: "Phone repairs and local repair options in Norwich", description: "Find a Norwich-area phone repair shop and prepare for a screen, battery or charging repair with a FixSnap technician summary." },
   "/sell": { title: "Sell your phone in Norwich", description: "Find out what to prepare when selling a used iPhone or Android phone and how local purchase offers work on OneARB Tech." },
   "/devices": { title: "Used and refurbished phones in Norwich", description: "Explore the Norwich phone marketplace and learn what to check on refurbished phones, including condition, warranty and local availability." },

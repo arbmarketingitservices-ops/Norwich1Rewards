@@ -33,6 +33,7 @@ export function FixSnapRepairEnquiry({ categories, shops }: { categories: Catego
       <h2 className="mt-1 text-2xl font-black">Choose a repair shop</h2>
       <p className="mt-2 text-slate-600">Review the details from your phone check, select one shop, and send your report for a quotation.</p>
     </header>
+    {(/DATA PRESERVATION REQUESTED/i.test(draft.description) || /DATA PRESERVATION REQUESTED/i.test(draft.summary)) && <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"><strong>Data preservation requested.</strong> This request asks the selected shop to discuss data-loss risks before resetting or replacing the original motherboard. It does not guarantee recovery.</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-800">{error}</p>}
     <input type="hidden" name="reportId" value={draft.reportId} />
     <div className="grid gap-3 sm:grid-cols-2">

@@ -13,6 +13,32 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[c]);
 
+  const POWER_STATES = {
+    stable: "Powers on and stays on", restarting: "Turns on briefly / restarts or stuck on logo",
+    dead: "Completely unresponsive / won't turn on", black_display: "Screen black but phone rings or vibrates"
+  };
+  const BOOT_SYMPTOMS = {
+    restarting: ["Restarts repeatedly", "Stuck on brand logo", "Shuts off unless connected to charger", "Gets unusually hot", "Software updated just before failure", "Dropped or exposed to liquid"],
+    dead: ["No light, sound or vibration", "Charging icon flashes then disappears", "No response to power button", "Screen remains black", "Gets unusually hot", "Dropped or exposed to liquid"],
+    black_display: ["Rings or vibrates with black screen", "Screen went black after drop", "Faint or intermittent image", "Touch response uncertain", "Gets unusually hot", "Dropped or exposed to liquid"]
+  };
+  const EXTRA_CHECKS = {
+    proximity: ["Proximity sensor", "If safe, use the phone's normal call screen and cover/uncover the earpiece area. Does the screen turn off and return? This is a customer observation, not a sensor measurement."],
+    sensors: ["Additional sensors", "Try the exposed accelerometer, gyroscope, compass or light sensor interfaces; some browsers block or omit them. Use the manual observation if needed."],
+    flash: ["Camera flash / torch", "Try the phone's ordinary torch control or the browser torch below if supported. Confirm what you actually see."],
+    buttons: ["Physical buttons and vibration", "Press volume up and down, and check the phone's normal vibration indicator. Browsers cannot reliably observe physical volume key events."],
+    sim: ["SIM / mobile network", "Check whether the phone shows SIM or mobile service in settings. Optionally verify a normal call with consent. Do not enter your number, IMEI or SIM identifiers."],
+    management: ["Company-managed device", "Check settings for a work profile or a message that this device is managed by an organisation. A browser cannot verify device-owner or activation-lock status."],
+    glass: ["Glass and exterior condition", "Inspect the outside of the phone for cracks, scratches, chips or damaged housing. Avoid pressing damaged glass."],
+    connectivity: ["Wi-Fi / Bluetooth", "Check whether Wi-Fi and Bluetooth work as expected using the phone's settings. Do not include network names or paired-device identifiers."]
+  };
+  const CHECK_LABELS = { touch:"Touchscreen", display:"Display", speaker:"Speaker", microphone:"Microphone", motion:"Motion", sensors:"Additional sensors", proximity:"Proximity", camera:"Camera", flash:"Flash", buttons:"Buttons / vibration", sim:"SIM / network", management:"Management", glass:"Glass / exterior", connectivity:"Connectivity", charging:"Wired charging", battery:"Battery" };
+  const RECOVERY_GOALS = ["Recover my data","Repair my phone","Recover data and repair","Recover data and upgrade"];
+  const RECOVERY_TYPES = ["Photos and videos","Contacts","Messages / WhatsApp","Documents","Work-related data","Everything possible"];
+  const BACKUP_OPTIONS = ["Google account / Google Photos","iCloud","Samsung / manufacturer backup","Computer backup","Not sure","No backup available"];
+  const recoveryRequested = s => s.recoveryGoal.startsWith("Recover") || s.dataPriority==="Yes - preserve data if possible";
+  const safetyHold = s => s.symptoms.some(x=>/liquid|water|unusually hot|overheating/i.test(x));
+  const newTests = () => Object.fromEntries(Object.keys(CHECK_LABELS).map(key => [key, {status:"not_tested", observations:[]}]));
   class FixSnapDiagnostic extends HTMLElement {
     constructor() {
       super();
@@ -21,15 +47,8 @@
         step: "intro",
         deviceModel: "",
         scanMode: "on_device",
-        tests: {
-          touch: { status: "not_tested", observations: [] },
-          microphone: { status: "not_tested", observations: [] },
-          speaker: { status: "not_tested", observations: [] },
-          motion: { status: "not_tested", observations: [] },
-          camera: { status: "not_tested", observations: [] },
-          charging: { status: "not_tested", observations: [] },
-          battery: { status: "not_tested", observations: [] }
-        },
+        tests: newTests(),
+        powerState: "stable", chargerResponse: "", dataPriority: "", recoveryGoal: "", recoveryTypes: [], backupStatus: "",
         power: {},
         symptoms: [],
         issueDescription: "",
@@ -46,6 +65,7 @@
 
     connectedCallback() {
       this.apiUrl = this.getAttribute("api-url") || "/api/fixsnap/diagnose";
+      if(new URLSearchParams(window.location.search).get("intent")==="recovery")this.state.recoveryGoal="Recover my data";
       this.render();
     }
 
@@ -75,7 +95,7 @@
     render() {
       const s = this.state;
       const result = s.result?.diagnosis;
-      const symptoms = [
+      const symptoms = BOOT_SYMPTOMS[s.powerState] || [
         "Cracked glass / display lines", "Battery drains very fast",
         "Charging cable feels loose", "Won't charge at all",
         "Dropped in water / liquid", "Muffled speaker / mic",
@@ -92,14 +112,19 @@
           <label>Device make and model
             <input type="text" id="model-input" maxlength="120" placeholder="e.g. iPhone 14 Pro, Samsung Galaxy S23" value="${escapeHTML(s.deviceModel)}">
           </label>
-          <button class="btn" id="start-on-device">Test this phone</button>
-          <button class="btn secondary" id="start-second-device">Use another device (photos and symptoms)</button>`;
+          <fieldset class="power-gate"><legend>What is the affected phone doing?</legend>${Object.entries(POWER_STATES).map(([value,label])=>`<label class="power-option"><input type="radio" name="power-state" value="${value}" ${s.powerState===value?"checked":""}> ${escapeHTML(label)}</label>`).join("")}</fieldset><p id="power-intro-note">${s.powerState==="stable"?"Choose this phone or another device.":"Use a working device for photos and repair guidance. Hardware tests on the affected phone will be skipped."}</p><button class="btn" id="start-on-device" ${s.powerState!=="stable"?"hidden":""}>Test this phone</button>
+          <button class="btn secondary" id="start-second-device">${s.powerState==="stable"?"Use another device (photos and symptoms)":"Continue with power / boot triage"}</button>`;
       } else if (s.step === "touch") {
         body = `<canvas id="touch-canvas" aria-label="Trace the screen border and both diagonals"></canvas>
           <div class="touch-instructions"><h2>Trace the border & X</h2>
           <p>Swipe along all edges, including beside the selfie camera, then both diagonals. Green means touch was recorded.</p>
           <p><strong id="touch-pct">0%</strong> of targets</p>
           <button class="btn secondary" id="skip-touch">Finish check</button></div>`;
+      } else if (s.step === "display") {
+        body = `<h2>Display colour check</h2><p>Inspect each colour for lines, flicker or unusual patches. The result is your visual observation.</p><div id="colour-preview" style="height:55vh;border:1px solid #94a3b8;background:white;border-radius:8px"></div><p id="colour-name" role="status">White (1 of 5)</p><button class="btn" id="colour-next">Next colour</button><div id="colour-confirm" hidden><button class="btn" id="display-ok">No problem noticed</button><button class="btn secondary" id="display-bad">I noticed a display issue</button></div><button class="btn secondary" id="skip-display">Skip display check</button>`;
+      } else if (EXTRA_CHECKS[s.step]) {
+        const [name, instruction] = EXTRA_CHECKS[s.step];
+        body = `<h2>${name}</h2><p>${instruction}</p>${s.step==="flash"?'<button class="btn" id="try-torch">Try browser torch</button><p id="torch-status" role="status"></p>':(s.step==="proximity"||s.step==="sensors")?'<button class="btn" id="try-sensors">Check available sensors</button><p id="sensor-status" role="status"></p>':""}<button class="btn" id="extra-ok">${s.step==="management"?"No management message noticed":"Works / no issue noticed"}</button><button class="btn secondary" id="extra-bad">${s.step==="management"?"Management message or work profile noticed":"Issue noticed"}</button><button class="btn secondary" id="extra-skip">Unable to check / skip</button>`;
       } else if (s.step === "audio") {
         body = `<h2>Speaker and microphone check</h2>
           <p>Turn up media volume and disconnect headphones or Bluetooth audio to test the phone speaker. The tone needs no permission. The microphone may ask for access the first time.</p>
@@ -141,9 +166,9 @@
           <p>A brief charge reading cannot establish battery health, charge speed or whether the port is faulty. The percentage above is reported by you from phone settings.</p>
           <button class="btn" id="power-done">Continue</button>`;
       } else if (s.step === "camera_photos") {
-        body = `<h2>Camera access and damage photos</h2>
-          <p>Open each camera the browser exposes, take a test picture and inspect it for blur or visual defects. Wide and ultra-wide lenses are only listed separately if the browser makes them available.</p>
-          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Open camera & find lenses</button><label id="camera-picker" hidden>Available cameras<select id="camera-device"></select></label><video id="camera-view" muted autoplay playsinline hidden style="width:100%;max-height:260px;object-fit:contain"></video><button class="btn secondary" id="capture-camera" hidden>Take test picture</button><canvas id="camera-picture" hidden style="width:100%;max-height:260px;object-fit:contain"></canvas><div id="camera-confirm" hidden><button class="btn secondary" id="camera-clear">Picture looks clear</button><button class="btn secondary" id="camera-issue">Picture has a problem</button></div>' : '<p>Camera access is skipped because you are using a different device.</p>'}
+        body = `<h2>${s.scanMode==="on_device"?"Camera access and damage photos":"Photos of the affected phone"}</h2>${s.powerState!=="stable"?"<p>Optional: from a working device take pictures of the affected screen, housing and charging port. Do not open the phone or attempt to power it on just for photos.</p>":""}
+          <p>${s.scanMode==="on_device"?"Open the rear and front cameras and review a preview. Additional wide, ultra-wide and telephoto sources are only available if exposed by your browser; their labels do not verify the physical lens. Camera test pictures stay on your phone; only explicitly uploaded exterior photos are sent.":"Upload relevant exterior photos or continue without them. Photos are optional."}</p>
+          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Open rear camera</button><button class="btn secondary" id="test-front-cam">Open front camera</button><label id="camera-picker" hidden>Available cameras<select id="camera-device"></select></label><video id="camera-view" muted autoplay playsinline hidden style="width:100%;max-height:260px;object-fit:contain"></video><button class="btn secondary" id="capture-camera" hidden>Take test picture</button><canvas id="camera-picture" hidden style="width:100%;max-height:260px;object-fit:contain"></canvas><div id="camera-confirm" hidden><button class="btn secondary" id="camera-clear">Picture looks clear</button><button class="btn secondary" id="camera-issue">Picture has a problem</button></div>' : '<p>Camera access is skipped because you are using a different device.</p>'}
           <p id="cam-status" aria-live="polite"></p>
           <label>Upload up to ${MAX_IMAGES} photos (JPEG, PNG or WebP; max 5 MB each)
             <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" multiple>
@@ -153,34 +178,41 @@
           <button class="btn" id="review-report">Review and generate report</button>`;
       } else if (s.step === "symptoms") {
         body = `<h2>What issues are you noticing?</h2>
-          <p>Tell us what you noticed. FixSnap offers every check when you test the affected phone. You can skip individual checks.</p>
+          <p>${s.powerState==="stable"?"Tell us what you noticed. Every available check is offered on the affected phone.":"Tell us what happened. We will not attempt hardware tests on a phone that cannot reliably run them."}</p>
           <div class="chip-grid">${symptoms.map(sym => `
             <button class="chip ${s.symptoms.includes(sym) ? "active" : ""}" data-sym="${escapeHTML(sym)}" aria-pressed="${s.symptoms.includes(sym)}">${escapeHTML(sym)}</button>
           `).join("")}</div>
+          ${s.powerState!=="stable"?`<div class="report-box"><h3>Power and data recovery</h3><p>Tell us what you already observed; do not reconnect or charge a wet, swollen, unusually hot or damaged device.</p><label>What happened when it was connected to a charger?<select id="charger-response"><option value="">Not checked / unsure</option>${["Nothing at all","Charging icon flashes then disappears","Gets warm but screen stays black","Charging indicator appears","Only stays on while plugged in","Not safe to attempt"].map(v=>`<option ${s.chargerResponse===v?"selected":""}>${escapeHTML(v)}</option>`).join("")}</select></label><label>Is recovering your data important?<select id="data-priority"><option value="">Unsure / not answered</option>${["Yes - preserve data if possible","Already backed up","Data recovery not a priority"].map(v=>`<option ${s.dataPriority===v?"selected":""}>${escapeHTML(v)}</option>`).join("")}</select></label><p>Do not reset or erase the device before discussing data recovery with a technician. These clues do not identify a particular failed component.</p></div>`:""}
+          <div class="report-box"><h3>What matters most to you?</h3><label>Your priority<select id="recovery-goal"><option value="">Select an option (optional)</option>${RECOVERY_GOALS.map(v=>`<option ${s.recoveryGoal===v?"selected":""}>${escapeHTML(v)}</option>`).join("")}</select></label>
+            ${s.powerState!=="stable"||recoveryRequested(s)?`<label>What data would you like to recover?</label><div class="chip-grid">${RECOVERY_TYPES.map(v=>`<button class="chip ${s.recoveryTypes.includes(v)?"active":""}" data-recovery-type="${escapeHTML(v)}" aria-pressed="${s.recoveryTypes.includes(v)}">${escapeHTML(v)}</button>`).join("")}</div><label>Do you have an existing backup?<select id="backup-status"><option value="">Not answered</option>${BACKUP_OPTIONS.map(v=>`<option ${s.backupStatus===v?"selected":""}>${escapeHTML(v)}</option>`).join("")}</select></label><p>Check your own backups using the <a href="/device-care/guides#backups" target="_blank" rel="noopener noreferrer">backup and recovery guide (opens a new tab)</a>. Do not enter passwords or upload personal files here.</p>`:""}
+            ${recoveryRequested(s)?'<p class="preservation"><strong>Data preservation requested.</strong> Do not reset, erase, flash or replace the main board before discussing possible data loss with a technician.</p>':""}
+          </div>
+          ${safetyHold(s)?'<div class="report-box preservation"><strong>Safety first:</strong> Do not charge or continue hardware testing if the device is wet, unusually hot, swollen or damaged. Use another device for this report. <a href="/device-care/guides#liquid" target="_blank" rel="noopener noreferrer">Read liquid damage advice.</a></div>':""}
           <label>Describe the issue in your own words (optional)
             <textarea id="issue-description" maxlength="600" rows="4" placeholder="When did it start? What makes it happen?">${escapeHTML(s.issueDescription)}</textarea>
           </label>
           <p>Leave out names, contact details, passwords and device serial numbers.</p>
-          <button class="btn" id="start-checks">Continue to checks and photos</button>`;
+          <button class="btn" id="start-checks">${s.scanMode==="on_device"&&s.powerState==="stable"&&!safetyHold(s)?"Continue to checks and photos":"Skip device checks — continue to photos"}</button>`;
       } else if (s.step === "review") {
         body = `<h2>Review before generating your report</h2>
-          <p><strong>Device:</strong> ${escapeHTML(s.deviceModel)}</p>
+          <p><strong>Device:</strong> ${escapeHTML(s.deviceModel)}</p><p><strong>Power state:</strong> ${escapeHTML(POWER_STATES[s.powerState])}</p>${s.powerState!=="stable"?`<p><strong>Charging response:</strong> ${escapeHTML(s.chargerResponse||"Not checked")}</p><p><strong>Data recovery:</strong> ${escapeHTML(s.dataPriority||"Not answered")}</p>`:""}
+          <p><strong>Priority:</strong> ${escapeHTML(s.recoveryGoal||"Not answered")}</p><p><strong>Data to recover:</strong> ${escapeHTML(s.recoveryTypes.join(", ")||"Not selected")}</p><p><strong>Existing backup:</strong> ${escapeHTML(s.backupStatus||"Not answered")}</p>${recoveryRequested(s)?'<p class="preservation">Data preservation requested — do not erase or reset without discussing risk.</p>':""}
           <p><strong>Symptoms:</strong> ${escapeHTML(s.symptoms.join(", ") || "None selected")}</p>
           <p><strong>Your description:</strong> ${escapeHTML(s.issueDescription || "Not provided")}</p>
           <p><strong>Photos:</strong> ${s.imagesBase64.length}</p>
           <p>Generating a live report sends this information and your check observations to Gemini.</p>
           <button class="btn" id="submit-ai">Generate diagnostic report</button>
-          <button class="btn secondary" id="sample-report">View sample report</button><p role="alert">${escapeHTML(s.error)}</p>`;
+          <button class="btn secondary" id="offline-report">${this.getAttribute("data-local-enquiry")==="true"?"Continue without AI / request repair quote":"Continue without AI / get repair summary"}</button><button class="btn secondary" id="sample-report">View sample report</button><p role="alert">${escapeHTML(s.error)}</p>`;
       } else if (s.step === "loading") {
         body = `<h2>Preparing your assessment…</h2><p>Reviewing your reported symptoms, available test observations and uploaded evidence.</p>`;
       } else if (s.step === "result" && result) {
         const localEnquiry = this.getAttribute("data-local-enquiry") === "true";
-        body = `<span class="badge">${s.result.sample ? "Sample report · no AI used" : `Report ${escapeHTML(s.result.reportId)}`}</span>
+        body = `<span class="badge">${s.result.sample ? "Sample report · no AI used" : s.result.offline ? "Recorded observations · no AI used" : `Report ${escapeHTML(s.result.reportId)}`}</span>
           <h2>FixSnap Device Health Report</h2>
           <p><strong>${escapeHTML(s.deviceModel)}</strong> · ${escapeHTML(new Date().toLocaleDateString("en-GB"))}</p>
           ${!s.result.sample && s.scanMode === "on_device" ? this.renderRecordedChecks() : ""}
           ${s.scanMode === "second_device" ? "<p>Second-device session. Hardware checks on the affected device were not run.</p>" : ""}
-          <h3>AI assessment</h3>
+          ${s.powerState!=="stable"?`<p><strong>Repair triage:</strong> ${s.powerState==="black_display"?"Display / power investigation":"Power / boot investigation"}. ${escapeHTML(POWER_STATES[s.powerState])}. On-device checks were not run.</p>`:""}<h3>${s.result.offline?"Recorded assessment (no AI)":"AI assessment"}</h3>
           <p>${escapeHTML(result.primary_fault)}</p>
           <div class="report-box">
             <h3>What to do next</h3>
@@ -192,8 +224,9 @@
             <p><strong>Alternative possibility:</strong> ${escapeHTML(result.secondary_possibility)}</p>
             <p><strong>Customer advice:</strong> ${escapeHTML(result.customer_advice)}</p>
           </div>
+          ${recoveryRequested(s)?`<div class="report-box preservation"><h3>Data preservation requested</h3><p>Priority: ${escapeHTML(s.recoveryGoal||s.dataPriority)}. Data: ${escapeHTML(s.recoveryTypes.join(", ")||"Not specified")}. Backup: ${escapeHTML(s.backupStatus||"Unknown")}. No data has been retrieved or verified by FixSnap. Discuss data preservation before any reset, firmware flash or motherboard replacement.</p><a href="/device-care/guides#backups" target="_blank" rel="noopener noreferrer">Check existing backups</a></div>`:""}
           <h3>Photo review</h3>
-          ${this.renderPhotoReview(result.photos)}
+          ${s.result.offline?"<p>Photos were not analysed because AI was not used.</p>":this.renderPhotoReview(result.photos)}
           <h3>Evidence and limitations</h3>
           <ul>${(result.evidence ?? []).map(x => `<li>${escapeHTML(x)}</li>`).join("")}</ul>
           <p>${escapeHTML(result.technician_note)}</p>
@@ -221,7 +254,7 @@
           .btn{width:100%;border:0;border-radius:10px;padding:12px 15px;margin:6px 0;background:#0b2039;color:white;font:600 1rem system-ui;cursor:pointer}
           .btn:disabled{opacity:.6;cursor:wait}.secondary{background:#f1f5f9;color:#1e293b}.choice-row{display:flex;gap:8px}.choice-row .btn{flex:1}
           [hidden]{display:none!important}
-          .chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chip{padding:10px;text-align:left;background:white;border:1px solid #cbd5e1;border-radius:8px}
+          .preservation{background:#fff7ed;color:#9a3412;border-color:#fed7aa;border-radius:8px;padding:10px}.power-gate{border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin:15px 0}.power-option{display:flex;align-items:center;gap:8px;margin:9px 0;padding:8px;background:#f0fdf4;border-radius:8px}.power-option input{width:auto}.chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chip{padding:10px;text-align:left;background:white;border:1px solid #cbd5e1;border-radius:8px}
           .chip.active{border-color:#0b2039;background:#eff6ff;color:#1d4ed8}.badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;background:#dcfce7;color:#166534;padding:4px 9px;border-radius:99px;font-size:.8rem;font-weight:700}
           .touch-screen{position:fixed;inset:0;z-index:1000;background:#fff;overscroll-behavior:none}
           .touch-instructions{position:absolute;top:40%;left:9%;width:31%;font-size:.72rem;color:#152535;pointer-events:none}
@@ -300,9 +333,70 @@
       draw();
     }
 
+    recordExtra(key,ok,detail) {
+      const specific=key==="management"?(ok?"Customer did not notice a work profile or management message; unmanaged status unverified.":"Customer noticed a work profile or management message; technician verification required."):detail;
+      const previous=this.state.tests[key].observations;
+      this.state.tests[key]={status:key==="management"&&!ok?"customer_reported":ok?"customer_confirmed":"customer_reported_issue",observations:[...previous,specific].slice(-8)};
+      this.nextCheck();
+    }
+
+    async trySensors() {
+      const key=this.state.step, status=this.shadowRoot.getElementById("sensor-status"), button=this.shadowRoot.getElementById("try-sensors");
+      button.disabled=true;
+      const names=key==="proximity"?["ProximitySensor"]:["Accelerometer","Gyroscope","Magnetometer","AmbientLightSensor"];
+      const started=[], observed=new Set(), failures=[], near=new Set();
+      for(const name of names) {
+        try {
+          const C=window[name];if(typeof C!=="function"){failures.push(name+" not exposed");continue;}
+          const sensor=new C({frequency:5});
+          sensor.addEventListener("reading",()=>{observed.add(name);if(name==="ProximitySensor"&&typeof sensor.near==="boolean")near.add(sensor.near);});
+          sensor.addEventListener("error",()=>failures.push(name+" unavailable"));
+          sensor.start();started.push(sensor);
+        }catch{failures.push(name+" unavailable");}
+      }
+      const stop=()=>started.forEach(sensor=>{try{sensor.stop();}catch{}});
+      this._cleanup.push(stop);
+      status.textContent=started.length?"Move the phone or cover/uncover the sensor for five seconds…":"No supported sensor interfaces available; use the manual check.";
+      if(started.length)await new Promise(r=>setTimeout(r,5000));
+      stop();if(!status.isConnected)return;
+      const detail=[observed.size?"Browser received events from "+[...observed].join(", ")+".":"No sensor events received.",near.size?"Proximity states exposed: "+[...near].map(v=>v?"near":"far").join(", ")+".":"",...new Set(failures),"Accuracy and component health unverified."].filter(Boolean).join(" ").slice(0,500);
+      this.state.tests[key]={status:observed.size?"observed":"unsupported",observations:[detail]};
+      status.textContent=detail;button.disabled=false;
+    }
+
+    async tryTorch() {
+      const status=this.shadowRoot.getElementById("torch-status"), button=this.shadowRoot.getElementById("try-torch");
+      button.disabled=true;let stream;
+      try{
+        stream=await this.requestMedia("camera",{video:{facingMode:{ideal:"environment"}}});
+        if(!status.isConnected)return;
+        const track=stream.getVideoTracks()[0];
+        if(!track.getCapabilities?.().torch)throw new Error("Browser does not expose torch control. Use the manual check.");
+        await track.applyConstraints({advanced:[{torch:true}]});
+        if(!status.isConnected)return;
+        this.state.tests.flash={status:"observed",observations:["Browser requested torch on; visual output requires confirmation."]};
+        status.textContent="Torch requested. Inspect the light; it switches off automatically.";
+        this._cleanup.push(()=>stream.getTracks().forEach(t=>t.stop()));
+        await new Promise(r=>setTimeout(r,4000));
+      }catch(e){if(status.isConnected)status.textContent=e.message||"Torch unavailable.";}
+      finally{stream?.getTracks().forEach(t=>t.stop());if(status.isConnected)button.disabled=false;}
+    }
+
+    offlineReport() {
+      const s=this.state, boot=s.powerState!=="stable";
+      const reason=boot?"The affected phone cannot reliably run browser tests. A technician must inspect its power, boot or display behaviour.":"This report records the supplied symptoms and browser observations without AI interpretation.";
+      s.result={offline:true,sample:false,reportId:"FS-LOCAL-"+(globalThis.crypto?.randomUUID?.()||Date.now()),diagnosis:{
+        primary_fault:boot?"Power / boot or display triage required":"Recorded customer observations",repair_category_slug:"diagnostic-inspection",confidence_level:"low",confidence_reason:reason,secondary_possibility:"No component-level fault confirmed.",photos:[],evidence:[reason],
+        recommended_next_test:boot?"Ask a repair shop for a diagnostic inspection. Share the charging response, power state and data recovery priority.":"Share these observations with a repair shop and ask for confirmation of the symptoms.",
+        technician_note:"No AI analysis was performed. Uploaded photos were not assessed. Inspect before proposing repair.",customer_advice:boot?"Avoid further charging if wet, swollen, unusually hot or damaged. Do not reset or erase the phone before discussing data recovery.":"Ask the technician to confirm the fault before authorising repair."
+      }};
+      this.goToStep("result");
+    }
+
     startChecks() {
-      this.state.remainingChecks = this.state.scanMode === "on_device"
-        ? ["touch", "audio", "motion", "power"]
+      if(this.state.powerState!=="stable"||safetyHold(this.state))this.state.scanMode="second_device";
+      this.state.remainingChecks = this.state.scanMode === "on_device" && this.state.powerState === "stable"
+        ? ["touch", "display", "audio", "motion", "proximity", "sensors", "flash", "buttons", "sim", "management", "glass", "connectivity", "power"]
         : [];
       this.nextCheck();
       if (this.state.step === "touch" && this.requestFullscreen && !document.fullscreenElement) {
@@ -328,9 +422,11 @@
         .map(photo => `Photo ${photo.index}: ${photo.observation.slice(0, 120)}`) || [];
       return [
         `FixSnap intake · ${this.state.deviceModel} · ${reportId}`,
+        `Power state: ${POWER_STATES[this.state.powerState]}`, ...(this.state.powerState!=="stable"?[`Triage: ${this.state.powerState==="black_display"?"Display / power investigation":"Power / boot investigation"}; no on-device tests performed. Charger response: ${this.state.chargerResponse||"Not checked"}. Data recovery priority: ${this.state.dataPriority||"Not answered"}.`]:[]),
+        `Recovery goal: ${this.state.recoveryGoal||"Not answered"}; requested data: ${this.state.recoveryTypes.join(", ")||"Not selected"}; backup: ${this.state.backupStatus||"Not answered"}.`, ...(recoveryRequested(this.state)?["DATA PRESERVATION REQUESTED: Discuss data-loss risk and obtain explicit owner approval before erasing, resetting, flashing firmware or replacing the original motherboard. No data recovered or verified by FixSnap."]:[]),
         `Customer report: ${[this.state.issueDescription, this.state.symptoms.join(", ")].filter(Boolean).join(" | ") || "Not provided"}`,
-        `Next bench check (AI suggestion): ${diagnosis.recommended_next_test.slice(0, 240)}`,
-        `AI assessment: ${diagnosis.primary_fault}`,
+        `Next step${this.state.result.offline?" (recorded guidance)":" (AI suggestion)"}: ${diagnosis.recommended_next_test.slice(0, 240)}`,
+        `${this.state.result.offline?"Recorded assessment":"AI assessment"}: ${diagnosis.primary_fault}`,
         ...observed,
         ...photos,
       ].join("\n");
@@ -347,10 +443,7 @@
     }
 
     renderRecordedChecks() {
-      const checks = [
-        ["Display and touch", "touch"], ["Speaker", "speaker"], ["Microphone", "microphone"],
-        ["Camera", "camera"], ["Motion", "motion"], ["Wired charging", "charging"], ["Battery", "battery"],
-      ];
+      const checks = Object.entries(CHECK_LABELS).map(([key,label])=>[label,key]);
       const statusLabels = {
         observed: "Observed", not_tested: "Not checked", unsupported: "Unsupported",
         customer_reported: "Customer reported", customer_confirmed: "Customer confirmed",
@@ -536,17 +629,19 @@
           const permission = await DeviceMotionEvent.requestPermission();
           if (permission !== "granted") throw new Error("Permission denied");
         }
-        let count = 0;
+        let count = 0, rotationCount = 0;
         const handler = e => {
           const a = e.accelerationIncludingGravity;
           if (a && [a.x,a.y,a.z].some(v => Number.isFinite(v))) count++;
+          const r=e.rotationRate;if(r&&[r.alpha,r.beta,r.gamma].some(v=>Number.isFinite(v)))rotationCount++;
         };
         window.addEventListener("devicemotion", handler);
         if(status) status.textContent = "Gently move the phone for 3 seconds…";
         await new Promise(resolve => setTimeout(resolve, 3000));
         window.removeEventListener("devicemotion", handler);
-        this.state.tests.motion = count > 0
-          ? {status:"observed",observations:[`${count} motion events received. Sensor accuracy and physical condition are not assessed.`]}
+        if(!status?.isConnected)return;
+        this.state.tests.motion = count > 0 || rotationCount > 0
+          ? {status:"observed",observations:[`${count} motion events received; ${rotationCount} rotation-rate events exposed. Sensor accuracy and physical condition are not assessed.`]}
           : {status:"unsupported",observations:["No usable motion events received."]};
         if(status) status.textContent = count ? `Received ${count} motion events.` : "No motion events received.";
       } catch(e) {
@@ -555,7 +650,7 @@
       }
     }
 
-    async checkCamera(deviceId) {
+    async checkCamera(deviceId, facing = "environment") {
       const status = this.shadowRoot.getElementById("cam-status");
       const button = this.shadowRoot.getElementById("test-cam");
       let stream;
@@ -569,10 +664,11 @@
       this.shadowRoot.getElementById("camera-confirm").hidden = true;
       this.shadowRoot.getElementById("camera-picture").hidden = true;
       button.disabled = true;
+      const frontButton=this.shadowRoot.getElementById("test-front-cam"); if(frontButton)frontButton.disabled=true;
       select.disabled = true;
       status.textContent = "Waiting for camera access…";
       try {
-        stream = await this.requestMedia("camera", deviceId ? {video:{deviceId:{exact:deviceId}}} : undefined);
+        stream = await this.requestMedia("camera", deviceId ? {video:{deviceId:{exact:deviceId}}} : {video:{facingMode:{exact:facing}}});
         if (!status.isConnected) return;
         const track = stream.getVideoTracks()[0], settings = track.getSettings();
         const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === "videoinput");
@@ -588,16 +684,17 @@
         if (!status.isConnected) return;
         capture.hidden = false;
         this.state.tests.camera = {status:this.state.tests.camera.status === "customer_reported_issue" ? "customer_reported_issue" : "observed",observations:[...this.state.tests.camera.observations,`${this._cameraLabel}: stream opened.`].slice(-8)};
-        status.textContent = `${cameras.length} camera source(s) available. Select a lens if listed and take a picture.`;
+        status.textContent = `${cameras.length} camera source(s) available. Review the test image; choose another exposed source if listed.`;
+        if(view.videoWidth) this.captureCameraPicture();
         this._cleanup.push(() => { stream?.getTracks().forEach(track => track.stop()); });
       } catch(error) {
         if (!status.isConnected) return;
-        this.state.tests.camera = {status:this.state.tests.camera.observations.length ? this.state.tests.camera.status : "unsupported",observations:[...this.state.tests.camera.observations,error.message].slice(-8)};
+        this.state.tests.camera = {status:this.state.tests.camera.observations.length ? this.state.tests.camera.status : "unsupported",observations:[...this.state.tests.camera.observations,`${facing==="user"?"Front camera":"Camera source"}: ${error.message}`].slice(-8)};
         if(status) status.textContent = error.message;
         stream?.getTracks().forEach(track => track.stop());
       } finally {
         if (!status.isConnected) stream?.getTracks().forEach(track => track.stop());
-        button.disabled = false;
+        button.disabled = false; if(frontButton)frontButton.disabled=false;
         select.disabled = false;
       }
     }
@@ -616,7 +713,7 @@
     recordCameraPicture(clear) {
       const observation = `${this._cameraLabel}: customer reported ${clear ? "clear picture" : "a picture problem"}.`;
       this.state.tests.camera.observations = [...this.state.tests.camera.observations, observation].slice(-8);
-      if (!clear) this.state.tests.camera.status = "customer_reported_issue";
+      if (!clear) this.state.tests.camera.status = "customer_reported_issue"; else if(this.state.tests.camera.status!=="customer_reported_issue")this.state.tests.camera.status="customer_confirmed";
       this.shadowRoot.getElementById("camera-confirm").hidden = true;
       this.shadowRoot.getElementById("cam-status").textContent = observation;
     }
@@ -691,7 +788,7 @@
           body:JSON.stringify({
             sample,
             deviceModel:this.state.deviceModel,
-            scanMode:this.state.scanMode,
+            scanMode:this.state.scanMode, powerState:this.state.powerState, chargerResponse:this.state.chargerResponse, dataPriority:this.state.dataPriority, recoveryGoal:this.state.recoveryGoal, recoveryTypes:this.state.recoveryTypes, backupStatus:this.state.backupStatus,
             sensorResults:this.state.tests,
             symptoms:this.state.symptoms,
             issueDescription:this.state.issueDescription,
@@ -724,7 +821,8 @@
 
     bindEvents() {
       const q = id => this.shadowRoot.getElementById(id);
-      q("start-on-device")?.addEventListener("click",() => {
+      this.shadowRoot.querySelectorAll("[name=power-state]").forEach(input=>input.addEventListener("change",()=>{this.state.deviceModel=q("model-input").value;this.state.powerState=input.value;this.state.symptoms=[];this.state.chargerResponse="";this.state.dataPriority="";this.state.recoveryTypes=[];this.state.backupStatus="";this.render();}));
+      q("start-on-device")?.addEventListener("click",() => { if(this.state.powerState!=="stable")return;
         this.state.deviceModel = q("model-input").value.trim() || "Unknown device";
         this.state.scanMode = "on_device"; this.goToStep("symptoms");
       });
@@ -751,7 +849,8 @@
       q("power-before")?.addEventListener("click",() => this.capturePower("before"));
       q("power-after")?.addEventListener("click",() => this.capturePower("after"));
       q("power-done")?.addEventListener("click",() => this.finishPowerCheck());
-      q("test-cam")?.addEventListener("click",() => this.checkCamera());
+      q("test-cam")?.addEventListener("click",() => this.checkCamera(undefined,"environment"));
+      q("test-front-cam")?.addEventListener("click",() => this.checkCamera(undefined,"user"));
       q("camera-device")?.addEventListener("change", event => this.checkCamera(event.target.value));
       q("capture-camera")?.addEventListener("click", () => this.captureCameraPicture());
       q("camera-clear")?.addEventListener("click", () => this.recordCameraPicture(true));
@@ -771,13 +870,29 @@
       q("issue-description")?.addEventListener("input", event => {
         this.state.issueDescription = event.target.value;
       });
+      q("charger-response")?.addEventListener("change",e=>this.state.chargerResponse=e.target.value);
+      q("data-priority")?.addEventListener("change",e=>{this.state.dataPriority=e.target.value;this.render();});
+      q("recovery-goal")?.addEventListener("change",e=>{this.state.recoveryGoal=e.target.value;this.render();});
+      q("backup-status")?.addEventListener("change",e=>this.state.backupStatus=e.target.value);
+      this.shadowRoot.querySelectorAll("[data-recovery-type]").forEach(btn=>btn.addEventListener("click",()=>{const value=btn.getAttribute("data-recovery-type");const all=this.state.recoveryTypes;this.state.recoveryTypes=all.includes(value)?all.filter(v=>v!==value):[...all,value];this.render();}));
+      let colour=0;const colors=["white","black","red","green","blue"];
+      q("colour-next")?.addEventListener("click",()=>{colour++;if(colour<colors.length){q("colour-preview").style.background=colors[colour];q("colour-name").textContent=colors[colour]+" ("+(colour+1)+" of 5)";}else{q("colour-next").hidden=true;q("colour-confirm").hidden=false;}});
+      q("display-ok")?.addEventListener("click",()=>this.recordExtra("display",true,"Customer inspected five display colours."));
+      q("display-bad")?.addEventListener("click",()=>this.recordExtra("display",false,"Customer noticed a display issue during colour check."));
+      q("skip-display")?.addEventListener("click",()=>this.nextCheck());
+      q("extra-ok")?.addEventListener("click",()=>this.recordExtra(this.state.step,true,"Customer reported no issue in guided observation."));
+      q("extra-bad")?.addEventListener("click",()=>this.recordExtra(this.state.step,false,"Customer reported an issue in guided observation."));
+      q("extra-skip")?.addEventListener("click",()=>{if(this.state.tests[this.state.step].status==="not_tested")this.state.tests[this.state.step]={status:"not_tested",observations:["Skipped or unable to check; result unverified."]};this.nextCheck();});
+      q("try-torch")?.addEventListener("click",()=>this.tryTorch());
+      q("try-sensors")?.addEventListener("click",()=>this.trySensors());
+      q("offline-report")?.addEventListener("click",()=>this.offlineReport());
       q("start-checks")?.addEventListener("click",() => this.startChecks());
       q("share-summary")?.addEventListener("click",() => {
         try {
           sessionStorage.setItem("fixsnap-repair-draft", JSON.stringify({
             model: this.state.deviceModel,
             categorySlug: this.state.result.diagnosis.repair_category_slug,
-            description: [this.state.issueDescription, this.state.symptoms.join(", ")].filter(Boolean).join(" | "),
+            description: [recoveryRequested(this.state)?"DATA PRESERVATION REQUESTED":"",POWER_STATES[this.state.powerState],this.state.recoveryGoal,this.state.recoveryTypes.join(", "),this.state.backupStatus,this.state.issueDescription,this.state.symptoms.join(", "),this.state.chargerResponse,this.state.dataPriority].filter(Boolean).join(" | ").slice(0,1200),
             reportId: this.state.result.reportId,
             summary: q("technician-summary").value.trim(),
           }));
@@ -814,7 +929,7 @@
         this.state.symptoms = [];
         this.state.issueDescription = "";
         this.state.remainingChecks = [];
-        this.state.power = {};
+        this.state.power = {}; this.state.powerState="stable";this.state.chargerResponse="";this.state.dataPriority="";
         this.state.imagesBase64 = [];
         for (const name of Object.keys(this.state.tests)) this.state.tests[name] = {status:"not_tested",observations:[]};
         this.goToStep("intro");

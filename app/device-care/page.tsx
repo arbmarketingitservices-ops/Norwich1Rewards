@@ -44,6 +44,7 @@ export default function DeviceCarePage() {
       <div className="mt-4 text-sm text-slate-800">
         {!diagnosticsAvailable && <p>Guided checks are currently unavailable on this deployment.</p>}
         <Link href={hasLocalMarketplaceAccounts() ? "/repairs" : "/cities/norwich"} className="mt-2 inline-block font-bold underline">{hasLocalMarketplaceAccounts() ? "Get local repair quotes" : "Find a local repair shop"}</Link>
+        <div className="mt-4 flex flex-wrap gap-3"><Link href="/device-care/guides" className="button-outline">Phone safety, backups &amp; liquid damage tips</Link><Link href="/device-care?intent=recovery#fixsnap-check" className="button-dark">Data recovery guidance</Link></div>
         <InstallApp />
       </div>
     </section>
