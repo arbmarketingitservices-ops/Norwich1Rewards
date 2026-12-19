@@ -17,5 +17,5 @@ test("API strips second-device hardware observations and carries boot context to
  assert.equal(body.diagnosis.repair_category_slug,"diagnostic-inspection");assert.equal(body.diagnosis.confidence_level,"low");
  const context=JSON.parse(prompt.split("\nObservations: ")[1]);
  assert.equal(context.scanMode,"second_device");assert.equal(context.powerState,"dead");assert.equal(context.dataPriority,"Yes - preserve data if possible");
- assert.equal(context.recoveryGoal,"Recover my data");assert.equal(context.backupStatus,"No backup available");assert.deepEqual(context.recoveryTypes,["Photos and videos","Contacts"]);assert.equal(context.sensorResults.touch.status,"not_tested");assert.equal(context.sensorResults.glass.status,"not_tested");
+ assert.equal(context.recoveryGoal,"Recover my data");assert.equal(context.backupStatus,"No backup available");assert.deepEqual(context.recoveryTypes,["Photos and videos","Contacts"]);assert.equal(context.sensorResults.touch.status,"not_tested");assert.equal(context.sensorResults.glass,undefined);assert.equal(context.sensorResults.management,undefined);
 });

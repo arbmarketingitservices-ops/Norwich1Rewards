@@ -9,6 +9,7 @@ import { FixSnapPdfDownload } from "@/components/fixsnap-pdf-download";
 import { JourneySteps } from "@/components/journey-steps";
 import { isFixSnapAvailable } from "@/lib/fixsnap-availability";
 import { hasLocalMarketplaceAccounts } from "@/lib/marketplace-availability";
+import { getFixSnapPartner } from "@/lib/fixsnap-partners";
 
 export const metadata = publicMetadata("/device-care");
 export const dynamic = "force-dynamic";
@@ -19,7 +20,15 @@ const steps = [
   { icon: ClipboardCheck, title: "Get your report", description: "See what was observed and share a summary with a shop." },
 ];
 
-export default function DeviceCarePage() {
+export default async function DeviceCarePage({ searchParams }: {
+  searchParams: Promise<{ partner?: string | string[] }>;
+}) {
+  const { partner: partnerKey } = await searchParams;
+  const partner = getFixSnapPartner(partnerKey);
+  const localEnquiry = !partner && hasLocalMarketplaceAccounts();
+  const recoveryHref = partner
+    ? `/device-care?partner=${encodeURIComponent(String(partnerKey))}&intent=recovery#fixsnap-check`
+    : "/device-care?intent=recovery#fixsnap-check";
   const diagnosticsAvailable = isFixSnapAvailable();
   return <>
     <section className="bg-ink py-10 text-white sm:py-16">
@@ -30,6 +39,7 @@ export default function DeviceCarePage() {
             <span>FixSnap <span className="text-emerald-300">AI</span><span className="block text-xs font-bold uppercase tracking-widest text-slate-300">Diagnostics</span></span>
           </div>
           <h1 className="mt-5 text-5xl font-black leading-[1.04] tracking-tight sm:text-6xl">What’s wrong with your phone?</h1>
+          {partner && <p className="mt-4 font-bold text-emerald-300">Phone check for {partner.name}</p>}
           <p className="mt-5 max-w-lg text-lg leading-8 text-slate-200">Run guided phone checks, understand the results and share a summary with a repair shop.</p>
           <a href={diagnosticsAvailable ? "#fixsnap-check" : "#how-fixsnap-works"} className="button-primary mt-6">{diagnosticsAvailable ? "Start my phone check" : "See how FixSnap works"} <ArrowRight size={18} aria-hidden="true" /></a>
         </div>
@@ -43,8 +53,10 @@ export default function DeviceCarePage() {
       <JourneySteps steps={steps} />
       <div className="mt-4 text-sm text-slate-800">
         {!diagnosticsAvailable && <p>Guided checks are currently unavailable on this deployment.</p>}
-        <Link href={hasLocalMarketplaceAccounts() ? "/repairs" : "/cities/norwich"} className="mt-2 inline-block font-bold underline">{hasLocalMarketplaceAccounts() ? "Get local repair quotes" : "Find a local repair shop"}</Link>
-        <div className="mt-4 flex flex-wrap gap-3"><Link href="/device-care/guides" className="button-outline">Phone safety, backups &amp; liquid damage tips</Link><Link href="/device-care?intent=recovery#fixsnap-check" className="button-dark">Data recovery guidance</Link></div>
+        {partner
+          ? <a href={partner.repairUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block font-bold underline">Open {partner.name} repairs (new tab)</a>
+          : <Link href={localEnquiry ? "/repairs" : "/cities/norwich"} className="mt-2 inline-block font-bold underline">{localEnquiry ? "Get local repair quotes" : "Find a local repair shop"}</Link>}
+        <div className="mt-4 flex flex-wrap gap-3"><Link href="/device-care/guides" className="button-outline">Phone safety, backups &amp; liquid damage tips</Link><Link href={recoveryHref} className="button-dark">Data recovery guidance</Link></div>
         <InstallApp />
       </div>
     </section>
@@ -52,7 +64,9 @@ export default function DeviceCarePage() {
       <div className="container-page">
         {createElement("fixsnap-diagnostic", {
           "aria-label": "FixSnap guided diagnostic",
-          "data-local-enquiry": hasLocalMarketplaceAccounts() ? "true" : "false",
+          "data-local-enquiry": localEnquiry ? "true" : "false",
+          "data-partner-name": partner?.name,
+          "data-partner-repair-url": partner?.repairUrl,
         })}
         <Script src="/fixsnap/fixsnap-widget.js" strategy="afterInteractive"/>
         <FixSnapPdfDownload />

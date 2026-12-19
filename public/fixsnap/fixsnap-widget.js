@@ -23,16 +23,14 @@
     black_display: ["Rings or vibrates with black screen", "Screen went black after drop", "Faint or intermittent image", "Touch response uncertain", "Gets unusually hot", "Dropped or exposed to liquid"]
   };
   const EXTRA_CHECKS = {
-    proximity: ["Proximity sensor", "If safe, use the phone's normal call screen and cover/uncover the earpiece area. Does the screen turn off and return? This is a customer observation, not a sensor measurement."],
-    sensors: ["Additional sensors", "Try the exposed accelerometer, gyroscope, compass or light sensor interfaces; some browsers block or omit them. Use the manual observation if needed."],
+    proximity: ["Proximity sensor", "During an ordinary call, turn off speakerphone and disconnect headphones. Cover the top edge next to the earpiece with your hand, then move it away. The screen should go dark and light up again. Return here to record what happened, or skip if you cannot make a call."],
+    sensors: ["Movement and light", "Slowly tilt your phone left and right, then move it towards a brighter area. FixSnap checks for readings for five seconds."],
     flash: ["Camera flash / torch", "Try the phone's ordinary torch control or the browser torch below if supported. Confirm what you actually see."],
     buttons: ["Physical buttons and vibration", "Press volume up and down, and check the phone's normal vibration indicator. Browsers cannot reliably observe physical volume key events."],
-    sim: ["SIM / mobile network", "Check whether the phone shows SIM or mobile service in settings. Optionally verify a normal call with consent. Do not enter your number, IMEI or SIM identifiers."],
-    management: ["Company-managed device", "Check settings for a work profile or a message that this device is managed by an organisation. A browser cannot verify device-owner or activation-lock status."],
-    glass: ["Glass and exterior condition", "Inspect the outside of the phone for cracks, scratches, chips or damaged housing. Avoid pressing damaged glass."],
-    connectivity: ["Wi-Fi / Bluetooth", "Check whether Wi-Fi and Bluetooth work as expected using the phone's settings. Do not include network names or paired-device identifiers."]
+    sim: ["SIM / mobile network", "FixSnap checks the connection your browser reports. To try mobile data, turn off Wi-Fi, leave mobile data on and tap Check connection. If the connection type is hidden, check for your carrier or No service in Settings."],
+    connectivity: ["Wi-Fi / Bluetooth", "FixSnap checks whether your browser offers Bluetooth. To try discovery, put a nearby Bluetooth Low Energy accessory in pairing mode and select it if prompted."]
   };
-  const CHECK_LABELS = { touch:"Touchscreen", display:"Display", speaker:"Speaker", microphone:"Microphone", motion:"Motion", sensors:"Additional sensors", proximity:"Proximity", camera:"Camera", flash:"Flash", buttons:"Buttons / vibration", sim:"SIM / network", management:"Management", glass:"Glass / exterior", connectivity:"Connectivity", charging:"Wired charging", battery:"Battery" };
+  const CHECK_LABELS = { touch:"Touchscreen", display:"Display", speaker:"Speaker", microphone:"Microphone", motion:"Motion", sensors:"Additional sensors", proximity:"Proximity", camera:"Camera", flash:"Flash", buttons:"Buttons / vibration", sim:"SIM / network", connectivity:"Connectivity", charging:"Wired charging", battery:"Battery" };
   const RECOVERY_GOALS = ["Recover my data","Repair my phone","Recover data and repair","Recover data and upgrade"];
   const RECOVERY_TYPES = ["Photos and videos","Contacts","Messages / WhatsApp","Documents","Work-related data","Everything possible"];
   const BACKUP_OPTIONS = ["Google account / Google Photos","iCloud","Samsung / manufacturer backup","Computer backup","Not sure","No backup available"];
@@ -85,6 +83,9 @@
       this.state.step = step;
       this.render();
       if (step === "touch") this.initTouchGrid();
+      if (step === "sensors") void this.trySensors();
+      if (step === "sim" || step === "connectivity") void this.checkConnection(step);
+      if (step === "buttons") this.watchVolume();
       const heading = this.shadowRoot.querySelector("h2");
       if (heading) {
         heading.tabIndex = -1;
@@ -94,6 +95,11 @@
 
     render() {
       const s = this.state;
+      const partnerName = this.getAttribute("data-partner-name");
+      const partnerRepairUrl = this.getAttribute("data-partner-repair-url");
+      const partnerReturn = partnerName && partnerRepairUrl
+        ? `<a class="btn advance report-link" href="${escapeHTML(partnerRepairUrl)}" target="_blank" rel="noopener noreferrer">${s.result?.sample ? "" : "2. "}Return to ${escapeHTML(partnerName)} repairs <span aria-hidden="true">↗</span></a>`
+        : "";
       const result = s.result?.diagnosis;
       const symptoms = BOOT_SYMPTOMS[s.powerState] || [
         "Cracked glass / display lines", "Battery drains very fast",
@@ -112,39 +118,39 @@
           <label>Device make and model
             <input type="text" id="model-input" maxlength="120" placeholder="e.g. iPhone 14 Pro, Samsung Galaxy S23" value="${escapeHTML(s.deviceModel)}">
           </label>
-          <fieldset class="power-gate"><legend>What is the affected phone doing?</legend>${Object.entries(POWER_STATES).map(([value,label])=>`<label class="power-option"><input type="radio" name="power-state" value="${value}" ${s.powerState===value?"checked":""}> ${escapeHTML(label)}</label>`).join("")}</fieldset><p id="power-intro-note">${s.powerState==="stable"?"Choose this phone or another device.":"Use a working device for photos and repair guidance. Hardware tests on the affected phone will be skipped."}</p><button class="btn" id="start-on-device" ${s.powerState!=="stable"?"hidden":""}>Test this phone</button>
-          <button class="btn secondary" id="start-second-device">${s.powerState==="stable"?"Use another device (photos and symptoms)":"Continue with power / boot triage"}</button>`;
+          <fieldset class="power-gate"><legend>What is the affected phone doing?</legend>${Object.entries(POWER_STATES).map(([value,label])=>`<label class="power-option"><input type="radio" name="power-state" value="${value}" ${s.powerState===value?"checked":""}> ${escapeHTML(label)}</label>`).join("")}</fieldset><p id="power-intro-note">${s.powerState==="stable"?"Choose this phone or another device.":"Use a working device for photos and repair guidance. Hardware tests on the affected phone will be skipped."}</p><button class="btn" id="start-on-device" ${s.powerState!=="stable"?"hidden":""}>Test this phone <span aria-hidden="true">→</span></button>
+          <button class="btn secondary" id="start-second-device">${s.powerState==="stable"?"Use another device (photos and symptoms)":"Continue with power / boot triage"} <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "touch") {
         body = `<canvas id="touch-canvas" aria-label="Trace the screen border and both diagonals"></canvas>
           <div class="touch-instructions"><h2>Trace the border & X</h2>
           <p>Swipe along all edges, including beside the selfie camera, then both diagonals. Green means touch was recorded.</p>
           <p><strong id="touch-pct">0%</strong> of targets</p>
-          <button class="btn secondary" id="skip-touch">Finish check</button></div>`;
+          <button class="btn advance" id="skip-touch">Finish check <span aria-hidden="true">→</span></button></div>`;
       } else if (s.step === "display") {
-        body = `<h2>Display colour check</h2><p>Inspect each colour for lines, flicker or unusual patches. The result is your visual observation.</p><div id="colour-preview" style="height:55vh;border:1px solid #94a3b8;background:white;border-radius:8px"></div><p id="colour-name" role="status">White (1 of 5)</p><button class="btn" id="colour-next">Next colour</button><div id="colour-confirm" hidden><button class="btn" id="display-ok">No problem noticed</button><button class="btn secondary" id="display-bad">I noticed a display issue</button></div><button class="btn secondary" id="skip-display">Skip display check</button>`;
+        body = `<h2>Display colour check</h2><p>Inspect each colour for lines, flicker or unusual patches. The result is your visual observation.</p><button class="btn" id="colour-start">Start full-screen colours</button><button class="colour-screen" id="colour-preview" hidden aria-label="Show next screen colour"><span id="colour-name"></span></button><div id="colour-confirm" hidden><button class="btn advance" id="display-ok">No problem noticed <span aria-hidden="true">→</span></button><button class="btn advance issue" id="display-bad">I noticed a display issue <span aria-hidden="true">→</span></button></div><button class="btn advance skip" id="skip-display">Skip display check <span aria-hidden="true">→</span></button>`;
       } else if (EXTRA_CHECKS[s.step]) {
         const [name, instruction] = EXTRA_CHECKS[s.step];
-        body = `<h2>${name}</h2><p>${instruction}</p>${s.step==="flash"?'<button class="btn" id="try-torch">Try browser torch</button><p id="torch-status" role="status"></p>':(s.step==="proximity"||s.step==="sensors")?'<button class="btn" id="try-sensors">Check available sensors</button><p id="sensor-status" role="status"></p>':""}<button class="btn" id="extra-ok">${s.step==="management"?"No management message noticed":"Works / no issue noticed"}</button><button class="btn secondary" id="extra-bad">${s.step==="management"?"Management message or work profile noticed":"Issue noticed"}</button><button class="btn secondary" id="extra-skip">Unable to check / skip</button>`;
+        body = `<h2>${name}</h2><p>${instruction}</p>${s.step==="sim"||s.step==="connectivity"?`<button class="btn" id="check-connection">${s.step==="sim"?"Check connection":"Find a Bluetooth accessory"}</button><p id="connection-status" role="status"></p>`:s.step==="buttons"?'<p id="volume-status" role="status">Press volume up, then volume down. If the phone shows the volume changing but FixSnap receives no key events, confirm below.</p>':""}${s.step==="flash"?'<button class="btn" id="try-torch">Try browser torch</button><p id="torch-status" role="status"></p>':(s.step==="proximity"||s.step==="sensors")?'<button class="btn" id="try-sensors">Check available sensors</button><p id="sensor-status" role="status"></p>':""}<button class="btn advance" id="extra-ok">${s.step==="proximity"?"Screen went dark and came back":"Works / no issue noticed"} <span aria-hidden="true">→</span></button><button class="btn advance issue" id="extra-bad">Issue noticed <span aria-hidden="true">→</span></button><button class="btn advance skip" id="extra-skip">Skip this check <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "audio") {
         body = `<h2>Speaker and microphone check</h2>
           <p>Turn up media volume and disconnect headphones or Bluetooth audio to test the phone speaker. The tone needs no permission. The microphone may ask for access the first time.</p>
           <audio id="speaker-tone" src="/fixsnap/speaker-tone.wav" preload="auto"></audio>
           <button class="btn" id="play-tone">Play speaker test tone</button>
           <div class="choice-row">
-            <button class="btn secondary" id="speaker-ok" aria-pressed="${s.tests.speaker.status === "customer_confirmed"}">I heard it clearly</button>
-            <button class="btn secondary" id="speaker-bad" aria-pressed="${s.tests.speaker.status === "customer_reported_issue"}">No / distorted sound</button>
+            <button class="btn advance" id="speaker-ok" aria-pressed="${s.tests.speaker.status === "customer_confirmed"}">I heard it clearly</button>
+            <button class="btn advance issue" id="speaker-bad" aria-pressed="${s.tests.speaker.status === "customer_reported_issue"}">No / distorted sound</button>
           </div>
           <p id="speaker-status" role="status"></p>
           <button class="btn" id="mic-test">Test microphone</button>
           <button class="btn secondary" id="loopback-test">Test speaker sound through microphone</button>
           <p id="audio-status" aria-live="polite"></p>
-          <button class="btn secondary" id="skip-audio">Continue</button>`;
+          <button class="btn advance" id="skip-audio">Continue <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "motion") {
         body = `<h2>Motion sensor availability</h2>
           <p>Allow access if prompted, then gently move the phone. This only checks whether motion readings are available; it cannot identify impact damage or certify sensor accuracy.</p>
           <button class="btn" id="run-motion">Start motion check</button>
           <p id="motion-status" aria-live="polite"></p>
-          <button class="btn secondary" id="skip-motion">Continue</button>`;
+          <button class="btn advance" id="skip-motion">Continue <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "power") {
         body = `<h2>Charging and battery check</h2>
           <p>Skip the cable check if the phone is unusually hot, swollen, wet, or visibly damaged around the port.</p>
@@ -164,18 +170,18 @@
             <input id="battery-health" type="number" inputmode="numeric" min="0" max="100" step="1" placeholder="Percentage, if available">
           </label>
           <p>A brief charge reading cannot establish battery health, charge speed or whether the port is faulty. The percentage above is reported by you from phone settings.</p>
-          <button class="btn" id="power-done">Continue</button>`;
+          <button class="btn advance" id="power-done">Continue <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "camera_photos") {
         body = `<h2>${s.scanMode==="on_device"?"Camera access and damage photos":"Photos of the affected phone"}</h2>${s.powerState!=="stable"?"<p>Optional: from a working device take pictures of the affected screen, housing and charging port. Do not open the phone or attempt to power it on just for photos.</p>":""}
           <p>${s.scanMode==="on_device"?"Open the rear and front cameras and review a preview. Additional wide, ultra-wide and telephoto sources are only available if exposed by your browser; their labels do not verify the physical lens. Camera test pictures stay on your phone; only explicitly uploaded exterior photos are sent.":"Upload relevant exterior photos or continue without them. Photos are optional."}</p>
-          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Open rear camera</button><button class="btn secondary" id="test-front-cam">Open front camera</button><label id="camera-picker" hidden>Available cameras<select id="camera-device"></select></label><video id="camera-view" muted autoplay playsinline hidden style="width:100%;max-height:260px;object-fit:contain"></video><button class="btn secondary" id="capture-camera" hidden>Take test picture</button><canvas id="camera-picture" hidden style="width:100%;max-height:260px;object-fit:contain"></canvas><div id="camera-confirm" hidden><button class="btn secondary" id="camera-clear">Picture looks clear</button><button class="btn secondary" id="camera-issue">Picture has a problem</button></div>' : '<p>Camera access is skipped because you are using a different device.</p>'}
+          ${s.scanMode === "on_device" ? '<button class="btn secondary" id="test-cam">Open rear camera</button><button class="btn secondary" id="test-front-cam">Open front camera</button><label id="camera-picker" hidden>Available cameras<select id="camera-device"></select></label><video id="camera-view" muted autoplay playsinline hidden style="width:100%;max-height:260px;object-fit:contain"></video><button class="btn secondary" id="capture-camera" hidden>Take test picture</button><canvas id="camera-picture" hidden style="width:100%;max-height:260px;object-fit:contain"></canvas><div id="camera-confirm" hidden><button class="btn advance" id="camera-clear">Picture looks clear</button><button class="btn advance issue" id="camera-issue">Picture has a problem</button></div>' : '<p>Camera access is skipped because you are using a different device.</p>'}
           <p id="cam-status" aria-live="polite"></p>
-          <label>Upload up to ${MAX_IMAGES} photos (JPEG, PNG or WebP; max 5 MB each)
+          <h3>Glass and exterior photo review</h3><p>Use another camera for clear close-ups of the screen, back and any damaged edge. Use good light and avoid reflections or personal details. Gemini reviews visible cracks, chips, scratches and dents when you generate an AI report.</p><label>Upload up to ${MAX_IMAGES} photos (JPEG, PNG or WebP; max 5 MB each)
             <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" multiple>
           </label>
           <p>Photos selected: ${s.imagesBase64.length}/${MAX_IMAGES}</p>
           ${s.imagesBase64.length ? '<button class="btn secondary" id="clear-photos">Remove selected photos</button>' : ""}
-          <button class="btn" id="review-report">Review and generate report</button>`;
+          <button class="btn advance" id="review-report">Review and generate report <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "symptoms") {
         body = `<h2>What issues are you noticing?</h2>
           <p>${s.powerState==="stable"?"Tell us what you noticed. Every available check is offered on the affected phone.":"Tell us what happened. We will not attempt hardware tests on a phone that cannot reliably run them."}</p>
@@ -192,7 +198,7 @@
             <textarea id="issue-description" maxlength="600" rows="4" placeholder="When did it start? What makes it happen?">${escapeHTML(s.issueDescription)}</textarea>
           </label>
           <p>Leave out names, contact details, passwords and device serial numbers.</p>
-          <button class="btn" id="start-checks">${s.scanMode==="on_device"&&s.powerState==="stable"&&!safetyHold(s)?"Continue to checks and photos":"Skip device checks — continue to photos"}</button>`;
+          <button class="btn advance" id="start-checks">${s.scanMode==="on_device"&&s.powerState==="stable"&&!safetyHold(s)?"Continue to checks and photos":"Skip device checks — continue to photos"} <span aria-hidden="true">→</span></button>`;
       } else if (s.step === "review") {
         body = `<h2>Review before generating your report</h2>
           <p><strong>Device:</strong> ${escapeHTML(s.deviceModel)}</p><p><strong>Power state:</strong> ${escapeHTML(POWER_STATES[s.powerState])}</p>${s.powerState!=="stable"?`<p><strong>Charging response:</strong> ${escapeHTML(s.chargerResponse||"Not checked")}</p><p><strong>Data recovery:</strong> ${escapeHTML(s.dataPriority||"Not answered")}</p>`:""}
@@ -217,7 +223,7 @@
           <div class="report-box">
             <h3>What to do next</h3>
             <p>${escapeHTML(result.recommended_next_test)}</p>
-            ${s.result.sample ? '<a class="btn report-link" href="/cities/norwich">Find a local repair shop</a>' : '<a class="btn report-link" href="#technician-summary-section">Review and share your summary</a>'}
+            ${s.result.sample ? partnerReturn || '<a class="btn report-link" href="/cities/norwich">Find a local repair shop</a>' : '<a class="btn report-link" href="#technician-summary-section">Review and download your summary</a>'}
           </div>
           <div class="report-box">
             <p><strong>Evidence strength:</strong> ${escapeHTML(result.confidence_level)}. ${escapeHTML(result.confidence_reason || "Browser checks observe selected behaviours. Internal faults require inspection.")}</p>
@@ -234,11 +240,11 @@
             <label>Review or edit the text before sharing
               <textarea id="technician-summary" maxlength="8000" rows="9">${escapeHTML(this.technicianSummary())}</textarea>
             </label>
-            <p>${localEnquiry ? "Review the text before adding it to your demo repair enquiry." : "Download this text to share directly with a shop. Online quote requests are coming soon."}</p>
+            ${partnerReturn ? `<div class="report-box"><h3>Use your report to request a repair</h3><ol><li>Download your PDF below.</li><li>Open ${escapeHTML(partnerName)} repairs to start your request. Attach the PDF if the form accepts files, or share it with the shop separately.</li></ol><p>The repair page opens in a new tab. Keep this tab open to access your report again.</p></div>` : `<p>${localEnquiry ? "Review the text before adding it to your demo repair enquiry." : "Download this text to share directly with a shop. Online quote requests are coming soon."}</p>`}
             ${localEnquiry ? '<button class="btn" id="share-summary">Choose a repair shop and request a quote</button>' : ""}
-            <button class="btn ${localEnquiry ? "secondary" : ""}" id="download-summary">Download summary PDF</button>
-            <a class="btn secondary report-link" href="/cities/norwich">Find a local repair shop</a>
-            <p id="share-status" role="status"></p>`}
+            <button class="btn ${localEnquiry ? "secondary" : ""}" id="download-summary">${partnerReturn ? "1. Download summary PDF" : "Download summary PDF"} <span aria-hidden="true">↓</span></button>
+            <p id="share-status" role="status"></p>
+            ${partnerReturn || '<a class="btn secondary report-link" href="/cities/norwich">Find a local repair shop</a>'}`}
           <button class="btn secondary" id="restart">Start again</button>`;
       } else {
         body = `<h2>Unable to show the report</h2><button class="btn" id="restart">Start again</button>`;
@@ -252,8 +258,8 @@
           h2{font-size:1.35rem;margin:10px 0}h3{font-size:1rem}p{color:#475569;margin:8px 0 16px}
           label{display:block;font-weight:600;margin:14px 0}input[type=text],input[type=file],input[type=number],select,textarea{display:block;width:100%;margin-top:7px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit}
           .btn{width:100%;border:0;border-radius:10px;padding:12px 15px;margin:6px 0;background:#0b2039;color:white;font:600 1rem system-ui;cursor:pointer}
-          .btn:disabled{opacity:.6;cursor:wait}.secondary{background:#f1f5f9;color:#1e293b}.choice-row{display:flex;gap:8px}.choice-row .btn{flex:1}
-          [hidden]{display:none!important}
+          .btn:disabled{opacity:.6;cursor:wait}.btn.secondary{background:#31536c;color:#fff} .btn:focus-visible{outline:3px solid #0d7665;outline-offset:3px}.advance{background:#086850;color:#fff}.advance.issue{background:#963b19}.advance.skip{background:#31536c}.advance span{margin-left:.35em}.choice-row{display:flex;gap:8px}.choice-row .btn{flex:1}
+          [hidden]{display:none!important}.colour-screen{position:fixed;inset:0;z-index:2147483647;width:100%;height:100%;border:0;cursor:pointer;background:white;color:black}.colour-screen span{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:5px 10px;border-radius:8px;background:#fff;color:#111;font:14px system-ui;white-space:nowrap}
           .preservation{background:#fff7ed;color:#9a3412;border-color:#fed7aa;border-radius:8px;padding:10px}.power-gate{border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin:15px 0}.power-option{display:flex;align-items:center;gap:8px;margin:9px 0;padding:8px;background:#f0fdf4;border-radius:8px}.power-option input{width:auto}.chip-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chip{padding:10px;text-align:left;background:white;border:1px solid #cbd5e1;border-radius:8px}
           .chip.active{border-color:#0b2039;background:#eff6ff;color:#1d4ed8}.badge{display:inline-block;max-width:100%;overflow-wrap:anywhere;background:#dcfce7;color:#166534;padding:4px 9px;border-radius:99px;font-size:.8rem;font-weight:700}
           .touch-screen{position:fixed;inset:0;z-index:1000;background:#fff;overscroll-behavior:none}
@@ -334,34 +340,127 @@
     }
 
     recordExtra(key,ok,detail) {
-      const specific=key==="management"?(ok?"Customer did not notice a work profile or management message; unmanaged status unverified.":"Customer noticed a work profile or management message; technician verification required."):detail;
       const previous=this.state.tests[key].observations;
-      this.state.tests[key]={status:key==="management"&&!ok?"customer_reported":ok?"customer_confirmed":"customer_reported_issue",observations:[...previous,specific].slice(-8)};
+      this.state.tests[key]={status:ok?"customer_confirmed":"customer_reported_issue",observations:[...previous,detail].slice(-8)};
       this.nextCheck();
     }
 
     async trySensors() {
       const key=this.state.step, status=this.shadowRoot.getElementById("sensor-status"), button=this.shadowRoot.getElementById("try-sensors");
+      if(!button || button.disabled)return;
       button.disabled=true;
+      const friendly={Accelerometer:"movement",Gyroscope:"tilt",Magnetometer:"direction",AmbientLightSensor:"light",ProximitySensor:"near/far"};
       const names=key==="proximity"?["ProximitySensor"]:["Accelerometer","Gyroscope","Magnetometer","AmbientLightSensor"];
       const started=[], observed=new Set(), failures=[], near=new Set();
       for(const name of names) {
         try {
           const C=window[name];if(typeof C!=="function"){failures.push(name+" not exposed");continue;}
           const sensor=new C({frequency:5});
-          sensor.addEventListener("reading",()=>{observed.add(name);if(name==="ProximitySensor"&&typeof sensor.near==="boolean")near.add(sensor.near);});
+          sensor.addEventListener("reading",()=>{observed.add(friendly[name]);if(name==="ProximitySensor"&&typeof sensor.near==="boolean")near.add(sensor.near);});
           sensor.addEventListener("error",()=>failures.push(name+" unavailable"));
           sensor.start();started.push(sensor);
         }catch{failures.push(name+" unavailable");}
       }
       const stop=()=>started.forEach(sensor=>{try{sensor.stop();}catch{}});
       this._cleanup.push(stop);
-      status.textContent=started.length?"Move the phone or cover/uncover the sensor for five seconds…":"No supported sensor interfaces available; use the manual check.";
+      status.textContent=started.length?key==="proximity"?"Cover the earpiece area, then uncover it.":"Slowly tilt the phone for five seconds…":"Automatic readings are unavailable. You can skip or turn off rotation lock and rotate the phone to see whether the display turns.";
       if(started.length)await new Promise(r=>setTimeout(r,5000));
       stop();if(!status.isConnected)return;
-      const detail=[observed.size?"Browser received events from "+[...observed].join(", ")+".":"No sensor events received.",near.size?"Proximity states exposed: "+[...near].map(v=>v?"near":"far").join(", ")+".":"",...new Set(failures),"Accuracy and component health unverified."].filter(Boolean).join(" ").slice(0,500);
+      const detail=[observed.size?"Browser received events from "+[...observed].join(", ")+".":"No sensor events received.",near.size?"Proximity states exposed: "+[...near].map(v=>v?"near":"far").join(", ")+".":"",failures.length?"Some readings are unavailable in this browser.":"","Accuracy and component health unverified."].filter(Boolean).join(" ").slice(0,500);
       this.state.tests[key]={status:observed.size?"observed":"unsupported",observations:[detail]};
       status.textContent=detail;button.disabled=false;
+    }
+
+    runColours() {
+      const screen=this.shadowRoot.getElementById("colour-preview");
+      const label=this.shadowRoot.getElementById("colour-name");
+      const start=this.shadowRoot.getElementById("colour-start");
+      const colours=["white","black","red","green","blue"];
+      let index=0;
+      const previousOverflow=document.body.style.overflow;
+      const close=()=>{
+        screen.hidden=true;
+        document.body.style.overflow=previousOverflow;
+        if(document.fullscreenElement===screen) void document.exitFullscreen?.().catch(()=>{});
+      };
+      const paint=()=>{
+        screen.style.background=colours[index];
+        label.textContent="Tap for next colour ("+(index+1)+"/5)";
+      };
+      start.hidden=true;
+      screen.hidden=false;
+      document.body.style.overflow="hidden";
+      paint();
+      screen.focus();
+      screen.onkeydown=event=>{
+        if(event.key==="Escape"){
+          close();
+          start.hidden=false;
+          start.focus();
+        }
+      };
+      this._cleanup.push(close);
+      screen.requestFullscreen?.().then(()=>{
+        if(screen.hidden || !screen.isConnected) close();
+      }).catch(()=>{});
+      screen.onclick=()=>{
+        if(++index<colours.length){paint();return;}
+        close();
+        const confirmation=this.shadowRoot.getElementById("colour-confirm");
+        confirmation.hidden=false;
+        confirmation.querySelector("button").focus();
+      };
+    }
+
+    watchVolume() {
+      const status=this.shadowRoot.getElementById("volume-status");
+      if(!status)return;
+      const observed=new Set();
+      const onKey=event=>{
+        if(!event.isTrusted)return;
+        const key=[event.key,event.code].find(value=>["AudioVolumeUp","VolumeUp","AudioVolumeDown","VolumeDown"].includes(value));
+        if(key){
+          observed.add(key.endsWith("Up")?"up":"down");
+          status.textContent="Received: "+[...observed].join(" and ")+".";
+          if(observed.size===2){
+            this.state.tests.buttons={status:"observed",observations:["Browser received both volume-up and volume-down key events."]};
+            this.nextCheck();
+          }
+        }
+      };
+      window.addEventListener("keydown",onKey);
+      this._cleanup.push(()=>window.removeEventListener("keydown",onKey));
+    }
+
+    async checkConnection(key, interactive=false) {
+      const status=this.shadowRoot.getElementById("connection-status");
+      if(!status)return;
+      const button=this.shadowRoot.getElementById("check-connection");
+      button.disabled=true;
+      let observation, measured=false;
+      try{
+        if(key==="sim"){
+          const connection=navigator.connection?.type;
+          measured=connection==="cellular" || connection==="wifi";
+          observation=connection==="cellular"?"Browser reports a cellular data connection. Check your carrier in Settings if you need to confirm SIM registration.":connection==="wifi"?"Browser reports Wi-Fi. Turn it off and tap Check connection to look for mobile data.":"Browser connection type unavailable. Check for your carrier or No service in Settings.";
+        }else if(interactive && navigator.bluetooth?.requestDevice){
+          await navigator.bluetooth.requestDevice({acceptAllDevices:true});
+          measured=true;
+          observation="A nearby Bluetooth accessory was selected. Discovery was observed.";
+        }else if(navigator.bluetooth?.getAvailability){
+          measured=await navigator.bluetooth.getAvailability();
+          observation=measured?"Browser reports Bluetooth availability. Tap Find a Bluetooth accessory to try discovery.":"Bluetooth availability could not be confirmed here. Check Bluetooth in Settings.";
+        }else{
+          observation="Bluetooth access is unavailable in this browser. Check for a nearby accessory in Settings.";
+        }
+      }catch{
+        observation="No Bluetooth accessory was selected. Try again or check Bluetooth in Settings.";
+      }
+      if(!status.isConnected)return;
+      const previous=this.state.tests[key];
+      if(measured || previous.status!=="observed")this.state.tests[key]={status:measured?"observed":"unsupported",observations:[observation]};
+      status.textContent=observation;
+      button.disabled=false;
     }
 
     async tryTorch() {
@@ -396,7 +495,7 @@
     startChecks() {
       if(this.state.powerState!=="stable"||safetyHold(this.state))this.state.scanMode="second_device";
       this.state.remainingChecks = this.state.scanMode === "on_device" && this.state.powerState === "stable"
-        ? ["touch", "display", "audio", "motion", "proximity", "sensors", "flash", "buttons", "sim", "management", "glass", "connectivity", "power"]
+        ? ["touch", "display", "audio", "motion", "proximity", "sensors", "flash", "buttons", "sim", "connectivity", "power"]
         : [];
       this.nextCheck();
       if (this.state.step === "touch" && this.requestFullscreen && !document.fullscreenElement) {
@@ -875,8 +974,8 @@
       q("recovery-goal")?.addEventListener("change",e=>{this.state.recoveryGoal=e.target.value;this.render();});
       q("backup-status")?.addEventListener("change",e=>this.state.backupStatus=e.target.value);
       this.shadowRoot.querySelectorAll("[data-recovery-type]").forEach(btn=>btn.addEventListener("click",()=>{const value=btn.getAttribute("data-recovery-type");const all=this.state.recoveryTypes;this.state.recoveryTypes=all.includes(value)?all.filter(v=>v!==value):[...all,value];this.render();}));
-      let colour=0;const colors=["white","black","red","green","blue"];
-      q("colour-next")?.addEventListener("click",()=>{colour++;if(colour<colors.length){q("colour-preview").style.background=colors[colour];q("colour-name").textContent=colors[colour]+" ("+(colour+1)+" of 5)";}else{q("colour-next").hidden=true;q("colour-confirm").hidden=false;}});
+      q("colour-start")?.addEventListener("click",()=>this.runColours());
+      q("check-connection")?.addEventListener("click",()=>this.checkConnection(this.state.step,true));
       q("display-ok")?.addEventListener("click",()=>this.recordExtra("display",true,"Customer inspected five display colours."));
       q("display-bad")?.addEventListener("click",()=>this.recordExtra("display",false,"Customer noticed a display issue during colour check."));
       q("skip-display")?.addEventListener("click",()=>this.nextCheck());
@@ -906,7 +1005,7 @@
         const status = q("share-status");
         const complete = error => {
           button.disabled = false;
-          status.textContent = error ? "PDF download failed. Please try again." : "PDF download started.";
+          status.textContent = error ? "PDF download failed. Please try again." : this.getAttribute("data-partner-repair-url") ? "PDF download started. Once saved, open the repair page below." : "PDF download started.";
         };
         button.disabled = true;
         status.textContent = "Preparing PDF…";
