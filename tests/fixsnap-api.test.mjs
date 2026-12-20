@@ -8,13 +8,14 @@ const require=createRequire(import.meta.url);
 const route=ts.transpileModule(fs.readFileSync(new URL("../app/api/fixsnap/diagnose/route.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 test("API strips second-device hardware observations and carries boot context to Gemini",async()=>{
  let prompt;
- const diagnosis={primary_fault:"Power inspection needed",repair_category_slug:"battery-replacement",confidence_level:"high",confidence_reason:"Illustrative mock",photos:[],secondary_possibility:"Unknown",evidence:[],recommended_next_test:"Inspection",technician_note:"No diagnosis",customer_advice:"Preserve data"};
+ const diagnosis={overall_condition:"Power is unverified, and the owner reports no response.",primary_fault:"Power inspection needed",repair_category_slug:"battery-replacement",confidence_level:"high",confidence_reason:"Illustrative mock",photos:[],secondary_possibility:"Unknown",evidence:[],recommended_next_test:"Inspection",technician_note:"No diagnosis",customer_advice:"Preserve data"};
  const sandbox={exports:{},require:(id)=>id==="@/lib/fixsnap-availability"?{isFixSnapAvailable:()=>true}:require(id),process:{env:{GEMINI_API_KEY:"test-not-real"}},TextDecoder,AbortSignal,fetch:async(_,opt)=>{prompt=JSON.parse(opt.body).contents[0].parts[0].text;return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify(diagnosis)}]}}]})}}};
  vm.runInNewContext(route,sandbox);
  const obs={status:"observed",observations:["Other phone touch input"]};
  const result=await sandbox.exports.POST(new Request("http://localhost/api/fixsnap/diagnose",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({deviceModel:"Test phone",scanMode:"on_device",powerState:"dead",chargerResponse:"Nothing at all",dataPriority:"Yes - preserve data if possible",recoveryGoal:"Recover my data",recoveryTypes:["Photos and videos","Contacts"],backupStatus:"No backup available",sensorResults:{touch:obs,microphone:obs,speaker:obs,motion:obs,camera:obs,glass:obs,management:obs},symptoms:["No response"],imagesBase64:[]})}));
  assert.equal(result.status,200);const body=await result.json();
  assert.equal(body.diagnosis.repair_category_slug,"diagnostic-inspection");assert.equal(body.diagnosis.confidence_level,"low");
+ assert.equal(body.diagnosis.overall_condition,diagnosis.overall_condition);
  const context=JSON.parse(prompt.split("\nObservations: ")[1]);
  assert.equal(context.scanMode,"second_device");assert.equal(context.powerState,"dead");assert.equal(context.dataPriority,"Yes - preserve data if possible");
  assert.equal(context.recoveryGoal,"Recover my data");assert.equal(context.backupStatus,"No backup available");assert.deepEqual(context.recoveryTypes,["Photos and videos","Contacts"]);assert.equal(context.sensorResults.touch.status,"not_tested");assert.equal(context.sensorResults.glass,undefined);assert.equal(context.sensorResults.management,undefined);
